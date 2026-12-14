@@ -1,20 +1,17 @@
 # ⚽ FM27 Co-Trainer
 
-Eine leichtgewichtige Windows-Desktop-App & Overlay (`Alt + C`) als Live-Co-Trainer für **Football Manager 27** – direkt verbunden mit der lokalen **MCPFM**-API und **Google Gemini**.
+A lightweight Windows desktop app and in-game overlay (`Alt + C`) that acts as your live AI Assistant Manager for **Football Manager 27** — connected directly to your running save via the local **MCPFM** API and powered by **Google Gemini**.
 
-## Features
-- **Live-Verbindung zu FM27:** Liest Taktik, Kader, Verletzte, Finanzen, Spielplan, Live-Spiele, Gegnerberichte & Scouting-Daten in Echtzeit (strikt *Read-Only* – verändert nichts ohne dein Zutun).
-- **Overlay-Modus über FM27:** Globaler Hotkey (`Alt + C`), *Immer im Vordergrund* und stufenlose Transparenz (FM27 auf *Rahmenloses Vollbild* stellen).
-- **Gemini Auto-Fallback:** Nutzt standardmäßig kostenlose Gemini-Flash-Modelle (`gemini-3.8-flash` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`) mit automatischem Wechsel bei Überlastung.
-- **Auto-Updates via GitHub Releases:** Prüft automatisch auf neue Versionen und installiert Updates per Klick.
+## What It Can Do
+- **Live FM27 Save Integration (Read-Only):** Reads your live tactics, squad, injuries, loans, registrations, finances, schedule, opposition reports, inbox, scouting shortlist, and live match stats in real time — without ever modifying your save.
+- **In-Game Overlay Mode:** Toggle the window directly over Football Manager 27 at any time with a global hotkey (`Alt + C`, customizable), *Always on Top*, and adjustable opacity (set FM27 to *Borderless Windowed*).
+- **Live Dashboard Sidebar:** At-a-glance cards for club status, record, transfer & wage budget, squad health/injuries, and upcoming fixtures.
+- **1-Click Quick Actions:** Instant squad update, best starting XI & roles, live tactics audit, live halftime/in-match coaching, and transfer/scouting check.
+- **Smart Gemini Auto-Fallback:** Works out of the box with a free Google AI Studio API key (`gemini-3.8-flash` with automatic fallback to `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite`), plus support for paid models in Settings.
+- **Automatic Updates:** Checks GitHub Releases automatically on startup and lets you install new versions with one click.
 
 ## Installation
-1. Lade den neuesten Windows-Installer (`FM27 Co-Trainer Setup *.exe`) unter **[Releases](https://github.com/BobbyKebab/fm27-cotrainer/releases)** herunter und installiere ihn.
-2. Öffne die App, klicke oben rechts auf **⚙️ Einstellungen** und trage deinen kostenlosen **Google Gemini API-Key** aus [Google AI Studio](https://aistudio.google.com/apikey) ein (wird ausschließlich lokal in `%APPDATA%\fm27-cotrainer\config.json` gespeichert).
-3. Starte FM27 mit laufender MCPFM-API (`http://localhost:5120`) – fertig!
-
-## Neue Version veröffentlichen
-```powershell
-.\publish-release.ps1 1.0.1
-```
-GitHub Actions baut den Windows-Installer anschließend vollautomatisch und veröffentlicht das neue Release.
+1. Go to **[Releases](https://github.com/BobbyKebab/fm27-cotrainer/releases/latest)** and download the latest Windows installer (`FM27-Co-Trainer-Setup-*.exe`).
+2. Run the `.exe` installer and launch **FM27 Co-Trainer**.
+3. Open **⚙️ Settings** in the top right and paste your free **Google Gemini API Key** from [Google AI Studio](https://aistudio.google.com/apikey) *(stored locally on your PC only)*.
+4. Make sure **Football Manager 27** and the local **MCPFM** API (`http://localhost:5120`) are running — then press **`Alt + C`** anytime in-game!
