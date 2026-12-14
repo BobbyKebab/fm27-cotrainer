@@ -151,18 +151,22 @@ function appendMessage(msg) {
   div.className = `msg ${msg.role}`;
   if (msg.role === 'assistant') {
     div.innerHTML = renderMarkdown(msg.text);
-    const metaParts = [];
-    if (msg.toolsUsed && msg.toolsUsed.length > 0) {
-      const unique = [...new Set(msg.toolsUsed)];
-      metaParts.push(`📡 Live-Daten: ${unique.join(', ')}`);
-    }
-    if (msg.usedModel) {
-      metaParts.push(`🤖 ${msg.usedModel}`);
-    }
-    if (metaParts.length > 0) {
+    if ((msg.toolsUsed && msg.toolsUsed.length > 0) || msg.usedModel) {
       const meta = document.createElement('div');
       meta.className = 'msg-meta';
-      meta.textContent = metaParts.join(' · ');
+      if (msg.toolsUsed && msg.toolsUsed.length > 0) {
+        const unique = [...new Set(msg.toolsUsed)];
+        const chip = document.createElement('span');
+        chip.className = 'meta-chip';
+        chip.textContent = `📡 ${unique.join(', ')}`;
+        meta.appendChild(chip);
+      }
+      if (msg.usedModel) {
+        const mChip = document.createElement('span');
+        mChip.className = 'meta-chip';
+        mChip.textContent = `⚡ ${msg.usedModel}`;
+        meta.appendChild(mChip);
+      }
       div.appendChild(meta);
     }
   } else {
@@ -175,10 +179,31 @@ function appendMessage(msg) {
 function renderAllMessages() {
   messagesEl.innerHTML = '';
   if (history.length === 0) {
-    appendMessage({
-      role: 'assistant',
-      text: '### 👋 Bereit an der Seitenlinie!\nIch bin direkt mit deinem laufenden **Football Manager 27** verbunden (**Taktik, Live-Spiel, Kader, Verletzte, Finanzen & Scouting**).\n\nKlick links auf einen **Schnell-Befehl** oder schreib mir einfach deine Frage – und mit **`' + (config.hotkey || 'Alt+C') + '`** blendest du mich jederzeit direkt über FM27 ein oder aus! ⚽'
+    const hero = document.createElement('div');
+    hero.className = 'welcome-hero';
+    hero.innerHTML = `
+      <div class="welcome-kicker">⚽ FM27 LIVE TOUCHLINE ASSISTANT</div>
+      <h1>Bereit an der Seitenlinie.</h1>
+      <p>Direkt verbunden mit deinem laufenden <strong>Football Manager 27</strong> – für Taktik-Analysen, Startelf-Check, Live-Halbzeit-Coaching, Transfers &amp; Scouting. Mit <code>${escapeHtml(config.hotkey || 'Alt+C')}</code> blendest du das Overlay jederzeit direkt über dem Spiel ein.</p>
+      <div class="starter-grid">
+        <button type="button" class="starter-card" data-starter-prompt="Prüfe meine aktuelle Live-Taktik (Formation, Rollen mB/oB und Teamanweisungen) auf Widersprüche oder Verbesserungen.">
+          <div class="starter-card-title">🔍 Taktik-Audit</div>
+          <div class="starter-card-sub">Formation, Rollen mB/oB &amp; Anweisungen live prüfen</div>
+        </button>
+        <button type="button" class="starter-card" data-starter-prompt="Analysiere unseren nächsten Gegner und nenn mir meine beste, frischeste Startelf mit Rollen.">
+          <div class="starter-card-title">⚽ Matchplan &amp; Elf</div>
+          <div class="starter-card-sub">Beste Startelf gegen den nächsten Gegner</div>
+        </button>
+        <button type="button" class="starter-card" data-starter-prompt="Schau in mein laufendes Live-Spiel (Halbzeit/aktuell): Was läuft gut, was schlecht, wen soll ich einwechseln und was taktisch anpassen?">
+          <div class="starter-card-title">🔴 Halbzeit-Check</div>
+          <div class="starter-card-sub">Live-Daten, Wechsel &amp; Anpassungen im Spiel</div>
+        </button>
+      </div>
+    `;
+    hero.querySelectorAll('.starter-card').forEach(btn => {
+      btn.addEventListener('click', () => handleSend(btn.dataset.starterPrompt));
     });
+    messagesEl.appendChild(hero);
     return;
   }
   for (const m of history) appendMessage(m);
@@ -219,41 +244,62 @@ async function refreshDashboard() {
   }
 
   const ov = matches?.overall;
-  const recordStr = ov ? `${ov.won}S · ${ov.drawn}U · ${ov.lost}N (${ov.goalsFor}:${ov.goalsAgainst})` : 'Saisonstart';
+  const recordHtml = ov ? `
+    <div class="record-strip">
+      <div class="rec-tile win"><div class="rec-num">${ov.won}</div><div class="rec-lbl">Siege</div></div>
+      <div class="rec-tile draw"><div class="rec-num">${ov.drawn}</div><div class="rec-lbl">Remis</div></div>
+      <div class="rec-tile loss"><div class="rec-num">${ov.lost}</div><div class="rec-lbl">Nied.</div></div>
+      <div class="rec-tile"><div class="rec-num">${ov.goalsFor}:${ov.goalsAgainst}</div><div class="rec-lbl">Tore</div></div>
+    </div>
+  ` : '<div class="muted" style="margin-top:6px;font-size:11.5px;">Saisonstart</div>';
+
   statusBody.innerHTML = `
-    <div class="stat-row"><span>Verein</span><span class="stat-val">${escapeHtml(status.club || '—')}</span></div>
-    <div class="stat-row"><span>Datum</span><span class="stat-val">${escapeHtml(status.gameDate || '—')}</span></div>
-    <div class="stat-row"><span>Bilanz</span><span class="stat-val">${escapeHtml(recordStr)}</span></div>
+    <div class="club-hero-name">${escapeHtml(status.club || '—')}</div>
+    <div class="club-hero-date">${escapeHtml(status.gameDate || '—')}</div>
+    ${recordHtml}
   `;
 
   if (finances) {
     const pct = Math.min(100, Math.round(finances.wageUsedPct || 0));
     financesBody.innerHTML = `
-      <div class="stat-row"><span>Transferbudget</span><span class="stat-val">${escapeHtml(fmtMoney(finances.transferBudget, finances.currency))}</span></div>
-      <div class="stat-row"><span>Gehalt</span><span class="stat-val">${pct} % genutzt</span></div>
+      <div class="budget-hero">${escapeHtml(fmtMoney(finances.transferBudget, finances.currency))}</div>
+      <div class="budget-sub">Transferbudget</div>
+      <div class="stat-row" style="margin-top:8px;"><span>Gehaltsbudget</span><span class="stat-val">${pct} %</span></div>
       <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-      <div class="muted" style="font-size:11px;margin-top:4px;">${escapeHtml(finances.wageSpendingText || '')} / ${escapeHtml(finances.wageBudgetText || '')}</div>
+      <div class="muted" style="font-size:10.8px;margin-top:4px;">${escapeHtml(finances.wageSpendingText || '')} / ${escapeHtml(finances.wageBudgetText || '')}</div>
     `;
   } else {
     financesBody.innerHTML = '<span class="muted">Nicht verfügbar</span>';
   }
 
   if (squad) {
-    const injList = (squad.injured || []).slice(0, 4).map(p =>
-      `<div class="inj-item">🩹 <strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.injury?.return || 'Verletzt')})</div>`
+    const injCount = (squad.injured || []).length;
+    const injList = (squad.injured || []).slice(0, 3).map(p =>
+      `<div class="inj-item"><span><strong>${escapeHtml(p.name)}</strong></span><span>${escapeHtml(p.injury?.return || 'Verletzt')}</span></div>`
     ).join('');
     squadBody.innerHTML = `
-      <div class="stat-row"><span>Aktiv im Training</span><span class="stat-val">${squad.active} Profis</span></div>
-      <div class="stat-row"><span>Verliehen</span><span class="stat-val">${(squad.loanedOut || []).length}</span></div>
-      <div class="stat-row"><span>Verletzt</span><span class="stat-val">${(squad.injured || []).length}</span></div>
-      ${injList || '<div class="muted" style="font-size:11px;margin-top:4px;">Alle fit! 🎉</div>'}
+      <div class="squad-mini-grid">
+        <div class="mini-stat"><strong>${squad.active}</strong><span>Aktiv</span></div>
+        <div class="mini-stat"><strong>${(squad.loanedOut || []).length}</strong><span>Leihe</span></div>
+        <div class="mini-stat ${injCount > 0 ? 'inj' : ''}"><strong>${injCount}</strong><span>Verletzt</span></div>
+      </div>
+      ${injList || '<div class="fit-ok">Kompletter Kader einsatzbereit</div>'}
     `;
   }
 
   if (matches?.upcoming?.length) {
-    nextBody.innerHTML = matches.upcoming.map(m =>
-      `<div class="match-item"><strong>${escapeHtml(m.date)}</strong> · ${m.venue === 'Home' ? '🏠' : '✈️'} ${escapeHtml(m.opponent)} <span class="muted">(${escapeHtml(m.competition)})</span></div>`
-    ).join('');
+    nextBody.innerHTML = matches.upcoming.map(m => {
+      const isHome = m.venue === 'Home';
+      return `
+        <div class="match-item">
+          <span class="venue-tag ${isHome ? 'home' : 'away'}">${isHome ? 'H' : 'A'}</span>
+          <div class="match-meta">
+            <div class="match-opp">${escapeHtml(m.opponent)}</div>
+            <div class="match-sub">${escapeHtml(m.date)} · ${escapeHtml(m.competition)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
   } else {
     nextBody.innerHTML = '<span class="muted">Keine Spiele geplant</span>';
   }
@@ -262,6 +308,9 @@ async function refreshDashboard() {
 async function handleSend(text) {
   const clean = (text || '').trim();
   if (!clean || busy) return;
+
+  const hero = messagesEl.querySelector('.welcome-hero');
+  if (hero) hero.remove();
 
   busy = true;
   sendBtn.disabled = true;
@@ -419,7 +468,9 @@ function renderSetupChecklist(st) {
   latestSetupState = st;
   if (!st) return;
 
-  // Banner visibility
+  // Banner visibility + setup button alert dot
+  const setupBtnEl = document.getElementById('setupBtn');
+  if (setupBtnEl) setupBtnEl.classList.toggle('alert-dot', !st.ready);
   if (!st.ready) {
     setupBannerText.textContent = `🧩 Fehlt für Live-Daten: ${st.missing.join(', ')} – jetzt automatisch installieren?`;
     setupBanner.classList.remove('hidden');
@@ -632,9 +683,18 @@ function renderMods() {
     ? `Benutzerordner: ${modState.fm27UserDir}`
     : 'FM27 Benutzerordner nicht gefunden';
 
-  // Update filter pill counts
+  // Update KPI counters & filter pill counts
   const counts = { all: modState.mods.length };
   for (const m of modState.mods) counts[m.category] = (counts[m.category] || 0) + 1;
+  const kpiKits = document.getElementById('kpiKits');
+  const kpiLogos = document.getElementById('kpiLogos');
+  const kpiFaces = document.getElementById('kpiFaces');
+  const kpiOther = document.getElementById('kpiOther');
+  if (kpiKits) kpiKits.textContent = String(counts.kits || 0);
+  if (kpiLogos) kpiLogos.textContent = String(counts.logos || 0);
+  if (kpiFaces) kpiFaces.textContent = String(counts.faces || 0);
+  if (kpiOther) kpiOther.textContent = String((counts.lnc || 0) + (counts.editor || 0) + (counts.skins || 0));
+
   modFilterBar.querySelectorAll('.filter-pill').forEach(btn => {
     const f = btn.dataset.filter;
     const base = f === 'all' ? 'Alle' : (CAT_LABELS[f] || f);
@@ -658,25 +718,28 @@ function renderMods() {
     else if (m.type === 'lnc') details.push(`${m.dbCount || 1} DB-Ordner`);
     else if (m.files > 0) details.push(`${m.files} Datei${m.files === 1 ? '' : 'en'}`);
     details.push(fmtBytes(m.bytes));
-    if (m.hasConfigXml) details.push('config.xml ✓');
-    const pill = m.enabled
-      ? '<span class="pill online">Aktiv</span>'
-      : '<span class="pill offline">Deaktiviert</span>';
+    const cfgBadge = m.hasConfigXml ? '<span class="cfg-ok">config.xml ✓</span>' : '';
 
     return `
       <div class="mod-card ${m.enabled ? '' : 'disabled'}" data-mod-idx="${idx}">
         <div class="mod-card-left">
           <div class="mod-card-top">
-            <span class="mod-name">${escapeHtml(m.name)}</span>
+            <span class="mod-name" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
             <span class="mod-cat-badge">${CAT_LABELS[m.category] || escapeHtml(m.category)}</span>
-            ${pill}
           </div>
-          <div class="mod-meta">${escapeHtml(details.join(' · '))}</div>
+          <div class="mod-meta">
+            <span>${escapeHtml(details.join(' · '))}</span>
+            ${cfgBadge}
+          </div>
         </div>
         <div class="mod-card-actions">
-          <button type="button" class="btn-ghost small" data-mod-action="toggle" ${modBusy ? 'disabled' : ''}>${m.enabled ? '⏸️ Aus' : '▶️ An'}</button>
-          <button type="button" class="btn-ghost small" data-mod-action="open" title="Im Explorer öffnen">📂</button>
-          <button type="button" class="btn-danger-ghost" data-mod-action="delete" title="Deinstallieren" ${modBusy ? 'disabled' : ''}>🗑️</button>
+          <button type="button" class="switch-btn ${m.enabled ? 'on' : ''}" data-mod-action="toggle" title="${m.enabled ? 'Deaktivieren' : 'Aktivieren'}" ${modBusy ? 'disabled' : ''}></button>
+          <button type="button" class="icon-btn" data-mod-action="open" title="Im Explorer öffnen">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></svg>
+          </button>
+          <button type="button" class="btn-danger-ghost" data-mod-action="delete" title="Deinstallieren" ${modBusy ? 'disabled' : ''}>
+            <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          </button>
         </div>
       </div>
     `;

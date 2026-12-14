@@ -3,70 +3,116 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FM27 Co-Trainer</title>
+  <title>FM27 Co-Trainer &amp; Mod Manager</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Custom Frameless Titlebar -->
+  <!-- FM27 Style Top Navigation Header -->
   <header class="titlebar">
     <div class="titlebar-left">
-      <span class="logo-dot"></span>
-      <span class="app-title">FM27 CO-TRAINER</span>
-      <div class="nav-tabs">
-        <button id="navCoTrainer" class="nav-tab active" type="button">⚽ Co-Trainer</button>
-        <button id="navModManager" class="nav-tab" type="button">📦 Mods</button>
+      <div class="brand">
+        <span class="brand-crest">27</span>
+        <span class="app-title">FM27 HUB</span>
       </div>
-      <span id="clubBadge" class="club-badge">Verbinde...</span>
-      <span id="hotkeyHint" class="hotkey-hint" title="Overlay global ein-/ausblenden">Alt+C</span>
+
+      <nav class="nav-tabs" aria-label="Hauptnavigation">
+        <button id="navCoTrainer" class="nav-tab active" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z"/><path d="m12 6 3 4-1.2 4.2h-3.6L9 10Z"/></svg>
+          Co-Trainer
+        </button>
+        <button id="navModManager" class="nav-tab" type="button">
+          <svg class="ico" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
+          Mod Manager
+        </button>
+      </nav>
     </div>
+
     <div class="titlebar-right">
+      <span class="club-pill" title="Aktiver FM27 Spielstand">
+        <span class="club-dot"></span>
+        <span id="clubBadge">Verbinde...</span>
+      </span>
+      <span id="hotkeyHint" class="hotkey-hint" title="Overlay global über FM27 ein-/ausblenden">Alt+C</span>
+
+      <span class="toolbar-sep"></span>
+
       <label class="opacity-wrap" title="Transparenz für Overlay-Modus">
-        <span>👁️</span>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
         <input id="opacitySlider" type="range" min="0.58" max="1" step="0.02" value="0.96" />
       </label>
-      <button id="pinBtn" class="icon-btn active" title="Immer im Vordergrund (Overlay über FM27)">📌</button>
-      <button id="setupBtn" class="icon-btn" title="FM27 Setup-Assistent (BepInEx &amp; MCPFM prüfen/installieren)">🧩</button>
-      <button id="refreshBtn" class="icon-btn" title="Live-Daten neu laden">🔄</button>
-      <button id="clearBtn" class="icon-btn" title="Neuer Chat">🗑️</button>
-      <button id="settingsBtn" class="icon-btn" title="Einstellungen (Gemini API-Key & Hotkey)">⚙️</button>
+
+      <button id="pinBtn" class="icon-btn active" title="Immer im Vordergrund (Overlay über FM27)">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h1V3H7v2h1a1 1 0 0 1 1 1Z"/></svg>
+      </button>
+      <button id="setupBtn" class="icon-btn" title="FM27 Setup-Assistent (BepInEx &amp; MCPFM prüfen/installieren)">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94Z"/></svg>
+      </button>
+      <button id="refreshBtn" class="icon-btn" title="Live-Daten neu laden">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button id="clearBtn" class="icon-btn" title="Neuer Chat">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      </button>
+      <button id="settingsBtn" class="icon-btn" title="Einstellungen (Gemini API-Key, Modell &amp; Hotkey)">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      </button>
+
+      <span class="toolbar-sep"></span>
+
       <button id="minBtn" class="win-btn" title="Minimieren">—</button>
       <button id="closeBtn" class="win-btn close" title="Schließen">✕</button>
     </div>
   </header>
 
+  <!-- CO-TRAINER VIEW -->
   <main id="coTrainerView" class="layout">
     <!-- Live Dashboard Sidebar -->
     <aside class="sidebar">
-      <div class="card" id="statusCard">
+      <div class="card card-pitch" id="statusCard">
         <div class="card-head">
-          <span>LIVE-STATUS</span>
+          <span>Verein &amp; Bilanz</span>
           <span id="connPill" class="pill offline">Offline</span>
         </div>
         <div id="statusBody" class="card-body muted">Warte auf Football Manager 27...</div>
       </div>
 
       <div class="card" id="financesCard">
-        <div class="card-head"><span>FINANZEN</span></div>
+        <div class="card-head"><span>Finanzen &amp; Gehalt</span></div>
         <div id="financesBody" class="card-body muted">—</div>
       </div>
 
       <div class="card" id="squadCard">
-        <div class="card-head"><span>KADER & VERLETZTE</span></div>
+        <div class="card-head"><span>Kader &amp; Lazarett</span></div>
         <div id="squadBody" class="card-body muted">—</div>
       </div>
 
       <div class="card" id="nextCard">
-        <div class="card-head"><span>NÄCHSTE SPIELE</span></div>
+        <div class="card-head"><span>Nächste Spiele</span></div>
         <div id="nextBody" class="card-body muted">—</div>
       </div>
 
       <div class="quick-actions">
-        <div class="quick-title">SCHNELL-BEFEHLE</div>
-        <button class="quick-btn" data-prompt="Gib mir ein komplettes Live-Kader-Update (inkl. Verletzte, Verliehene & Registrierungen).">📋 Kader-Update</button>
-        <button class="quick-btn" data-prompt="Analysiere unseren nächsten Gegner und nenn mir meine beste, frischeste Startelf mit Rollen.">⚽ Top-Aufstellung</button>
-        <button class="quick-btn" data-prompt="Prüfe meine aktuelle Live-Taktik (Formation, Rollen mB/oB und Teamanweisungen) auf Widersprüche oder Verbesserungen.">🔍 Taktik-Check</button>
-        <button class="quick-btn live" data-prompt="Schau in mein laufendes Live-Spiel (Halbzeit/aktuell): Was läuft gut, was schlecht, wen soll ich einwechseln und was taktisch anpassen?">🔴 Live-Spiel-Check</button>
-        <button class="quick-btn" data-prompt="Prüfe Kader, Finanzen und meine Scouting-Empfehlungen: Wo sind unsere größten Transfer-Baustellen und wen empfiehlst du?">💰 Transfer-Check</button>
+        <div class="quick-title">Schnell-Analysen</div>
+        <button class="quick-btn" data-prompt="Gib mir ein komplettes Live-Kader-Update (inkl. Verletzte, Verliehene & Registrierungen).">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Kader-Update
+        </button>
+        <button class="quick-btn" data-prompt="Analysiere unseren nächsten Gegner und nenn mir meine beste, frischeste Startelf mit Rollen.">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/><circle cx="12" cy="12" r="3"/></svg>
+          Top-Aufstellung
+        </button>
+        <button class="quick-btn" data-prompt="Prüfe meine aktuelle Live-Taktik (Formation, Rollen mB/oB und Teamanweisungen) auf Widersprüche oder Verbesserungen.">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+          Taktik-Check
+        </button>
+        <button class="quick-btn live" data-prompt="Schau in mein laufendes Live-Spiel (Halbzeit/aktuell): Was läuft gut, was schlecht, wen soll ich einwechseln und was taktisch anpassen?">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+          Live-Spiel-Check »
+        </button>
+        <button class="quick-btn" data-prompt="Prüfe Kader, Finanzen und meine Scouting-Empfehlungen: Wo sind unsere größten Transfer-Baustellen und wen empfiehlst du?">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          Transfer-Check
+        </button>
       </div>
     </aside>
 
@@ -101,18 +147,18 @@
       </div>
 
       <form id="chatForm" class="composer">
-        <textarea id="chatInput" rows="1" placeholder="Frag deinen Co-Trainer (z. B. 'Wie sollen wir gegen Real spielen?' oder 'Check mal Live-Halbzeit')..."></textarea>
-        <button id="sendBtn" type="submit" class="btn-primary">Senden</button>
+        <textarea id="chatInput" rows="1" placeholder="Frag deinen Co-Trainer (z. B. 'Wie spielen wir gegen Real?' oder 'Check mal Live-Halbzeit')..."></textarea>
+        <button id="sendBtn" type="submit" class="btn-primary">Senden »</button>
       </form>
     </section>
   </main>
 
-  <!-- FM27 Mod Manager View -->
+  <!-- FM27 MOD MANAGER VIEW -->
   <main id="modManagerView" class="mod-layout hidden">
     <div class="mod-header">
       <div>
-        <div class="mod-heading">📦 FM27 Mod Manager</div>
-        <div id="modUserDirLabel" class="muted" style="font-size:11.5px;">Suche FM27-Ordner...</div>
+        <div class="mod-heading">FM27 Mod Manager</div>
+        <div id="modUserDirLabel" class="muted" style="font-size:11.5px;margin-top:2px;">Suche FM27-Ordner...</div>
       </div>
       <div class="mod-header-actions">
         <button id="modOpenGraphicsBtn" type="button" class="btn-ghost small">📂 Graphics öffnen</button>
@@ -121,11 +167,43 @@
       </div>
     </div>
 
+    <!-- 4-Tile Mod KPI Strip -->
+    <div class="mod-kpi-strip">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Trikots (Kits)</div>
+          <div id="kpiKits" class="kpi-val">0</div>
+        </div>
+        <div class="kpi-badge kits">👕</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Logos &amp; Wappen</div>
+          <div id="kpiLogos" class="kpi-val">0</div>
+        </div>
+        <div class="kpi-badge logos">🛡️</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Gesichter (Faces)</div>
+          <div id="kpiFaces" class="kpi-val">0</div>
+        </div>
+        <div class="kpi-badge faces">🧑</div>
+      </div>
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-label">Namen / Skins / DB</div>
+          <div id="kpiOther" class="kpi-val">0</div>
+        </div>
+        <div class="kpi-badge other">🏆</div>
+      </div>
+    </div>
+
     <div id="modDropZone" class="dropzone">
       <div class="dropzone-left">
-        <div class="dropzone-title">👕 Trikots, Logos, Gesichter, Echte Namen &amp; Skins installieren</div>
+        <div class="dropzone-title">Mods per Drag &amp; Drop installieren</div>
         <div class="dropzone-sub">
-          Zieh einfach eine <strong>.zip / .7z / .rar / .lnc / .fmf</strong> oder einen entpackten Mod-Ordner hier rein – oder wähle sie per Button.
+          Zieh einfach <strong>.zip / .7z / .rar / .lnc / .fmf</strong> oder entpackte Ordner hier rein – Trikots, Logos, Faces &amp; Namen werden automatisch einsortiert.
         </div>
       </div>
       <div class="dropzone-controls">
@@ -161,14 +239,14 @@
 
     <div class="mod-footer">
       <div class="mod-sources">
-        <span class="muted">Mod-Quellen:</span>
+        <span class="muted" style="font-size:11.5px;font-weight:700;">Quellen:</span>
         <button type="button" class="source-link" data-url="https://sortitoutsi.net/graphics/kits">👕 Sortitoutsi Trikots</button>
         <button type="button" class="source-link" data-url="https://www.fmscout.com/c-kits.html">👕 FMScout Trikots</button>
         <button type="button" class="source-link" data-url="https://www.tcmlogos.com/download-tcm27/">🛡️ TCM27 Logos (Gratis)</button>
         <button type="button" class="source-link" data-url="https://sortitoutsi.net/graphics/style/1/cut-out-player-faces">🧑 Cut-Out Facepack</button>
       </div>
       <div class="muted" style="font-size:11px;">
-        ℹ️ In FM27 werden neue Grafiken beim nächsten Spielstart automatisch geladen.
+        In FM27 werden neue Grafiken beim nächsten Spielstart automatisch geladen.
       </div>
     </div>
   </main>
@@ -225,16 +303,16 @@
       <div class="field update-box">
         <div class="update-row">
           <div>
-            <strong id="versionLabel">Version v1.0.0</strong>
+            <strong id="versionLabel">Version v1.3.0</strong>
             <div id="updateStatusHint" class="hint">Auto-Updates via GitHub Releases</div>
           </div>
-          <button id="checkUpdateBtn" type="button" class="btn-ghost">🔄 Auf Update prüfen</button>
+          <button id="checkUpdateBtn" type="button" class="btn-ghost small">🔄 Auf Update prüfen</button>
         </div>
       </div>
 
       <div class="modal-actions">
         <button id="cancelSettingsBtn" type="button" class="btn-ghost">Abbrechen</button>
-        <button id="saveSettingsBtn" type="button" class="btn-primary">Speichern</button>
+        <button id="saveSettingsBtn" type="button" class="btn-primary">Speichern »</button>
       </div>
     </div>
   </div>

@@ -113,13 +113,13 @@ function createWindow() {
   const cfg = loadConfig();
 
   mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 740,
-    minWidth: 780,
-    minHeight: 540,
+    width: 1160,
+    height: 760,
+    minWidth: 820,
+    minHeight: 560,
     frame: false,
     transparent: false,
-    backgroundColor: '#0f1419',
+    backgroundColor: '#0f131d',
     alwaysOnTop: Boolean(cfg.alwaysOnTop),
     opacity: Math.max(0.55, Math.min(1, Number(cfg.opacity) || 0.96)),
     webPreferences: {
