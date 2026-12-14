@@ -23,6 +23,7 @@
       "package.json"
     ],
     "win": {
+      "artifactName": "FM27-Co-Trainer-Setup-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
