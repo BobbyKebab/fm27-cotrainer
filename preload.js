@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('coTrainer', {
   getConfig: () => ipcRenderer.invoke('config:get'),
@@ -37,5 +37,19 @@ contextBridge.exposeInMainWorld('coTrainer', {
     const handler = (_ev, line) => cb(line);
     ipcRenderer.on('setup:progress', handler);
     return () => ipcRenderer.removeListener('setup:progress', handler);
+  },
+  listMods: () => ipcRenderer.invoke('mods:list'),
+  pickModUserDir: () => ipcRenderer.invoke('mods:pickUserDir'),
+  pickModFiles: () => ipcRenderer.invoke('mods:pickFile'),
+  pickModFolder: () => ipcRenderer.invoke('mods:pickFolder'),
+  installMod: (payload) => ipcRenderer.invoke('mods:install', payload),
+  toggleMod: (mod) => ipcRenderer.invoke('mods:toggle', mod),
+  deleteMod: (mod) => ipcRenderer.invoke('mods:delete', mod),
+  openModPath: (targetPath) => ipcRenderer.invoke('mods:openPath', targetPath),
+  getPathForFile: (file) => webUtils.getPathForFile(file),
+  onModsProgress: (cb) => {
+    const handler = (_ev, line) => cb(line);
+    ipcRenderer.on('mods:progress', handler);
+    return () => ipcRenderer.removeListener('mods:progress', handler);
   }
 });

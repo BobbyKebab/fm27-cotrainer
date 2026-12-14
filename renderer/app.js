@@ -1,3 +1,14 @@
+const navCoTrainer = document.getElementById('navCoTrainer');
+const navModManager = document.getElementById('navModManager');
+const coTrainerView = document.getElementById('coTrainerView');
+const modManagerView = document.getElementById('modManagerView');
+const modUserDirLabel = document.getElementById('modUserDirLabel');
+const modDropZone = document.getElementById('modDropZone');
+const modCategorySelect = document.getElementById('modCategorySelect');
+const modProgressBox = document.getElementById('modProgressBox');
+const modFilterBar = document.getElementById('modFilterBar');
+const modsListEl = document.getElementById('modsList');
+
 const messagesEl = document.getElementById('messages');
 const chatForm = document.getElementById('chatForm');
 const chatInput = document.getElementById('chatInput');
@@ -43,6 +54,9 @@ let busy = false;
 let latestUpdateState = null;
 let latestSetupState = null;
 let setupBusy = false;
+let modState = { fm27UserDir: '', graphicsDir: '', mods: [] };
+let modFilter = 'all';
+let modBusy = false;
 
 function escapeHtml(str) {
   return String(str)
@@ -572,10 +586,232 @@ setupChecklist.addEventListener('click', async (e) => {
   } catch (err) {
     appendSetupLog(`❌ ${err.message || err}`);
   } finally {
-    setupBusy = false;
-    setupRecheckBtn.disabled = false;
-    await refreshSetupStatus();
+  setupBusy = false;
+  setupRecheckBtn.disabled = false;
+  await refreshSetupStatus();
   }
+});
+
+// --- View Switcher & Mod Manager ---
+const CAT_LABELS = {
+  kits: '👕 Trikots',
+  logos: '🛡️ Logos',
+  faces: '🧑 Gesichter',
+  lnc: '🏆 Echte Namen',
+  editor: '⚙️ Editor Data',
+  skins: '🎨 Skin'
+};
+
+function fmtBytes(bytes) {
+  if (!bytes) return '0 KB';
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 ** 3)).toFixed(2).replace('.', ',')} GB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 ** 2)).toFixed(1).replace('.', ',')} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function setActiveView(view) {
+  const isMods = view === 'mods';
+  navCoTrainer.classList.toggle('active', !isMods);
+  navModManager.classList.toggle('active', isMods);
+  coTrainerView.classList.toggle('hidden', isMods);
+  modManagerView.classList.toggle('hidden', !isMods);
+  if (isMods) refreshMods();
+}
+
+navCoTrainer.addEventListener('click', () => setActiveView('cotrainer'));
+navModManager.addEventListener('click', () => setActiveView('mods'));
+
+function showModProgress(text, isError = false) {
+  modProgressBox.textContent = text;
+  modProgressBox.classList.toggle('error', isError);
+  modProgressBox.classList.remove('hidden');
+}
+
+function renderMods() {
+  modUserDirLabel.textContent = modState.fm27UserDir
+    ? `Benutzerordner: ${modState.fm27UserDir}`
+    : 'FM27 Benutzerordner nicht gefunden';
+
+  // Update filter pill counts
+  const counts = { all: modState.mods.length };
+  for (const m of modState.mods) counts[m.category] = (counts[m.category] || 0) + 1;
+  modFilterBar.querySelectorAll('.filter-pill').forEach(btn => {
+    const f = btn.dataset.filter;
+    const base = f === 'all' ? 'Alle' : (CAT_LABELS[f] || f);
+    const n = counts[f] || 0;
+    btn.textContent = n > 0 ? `${base} (${n})` : base;
+    btn.classList.toggle('active', f === modFilter);
+  });
+
+  const filtered = modFilter === 'all'
+    ? modState.mods
+    : modState.mods.filter(m => m.category === modFilter);
+
+  if (filtered.length === 0) {
+    modsListEl.innerHTML = '<div class="muted" style="padding:14px 4px;">Keine Mods in dieser Kategorie installiert. Zieh oben einfach eine ZIP/Datei oder einen Ordner rein!</div>';
+    return;
+  }
+
+  modsListEl.innerHTML = filtered.map((m, idx) => {
+    const details = [];
+    if (m.images > 0) details.push(`${m.images}${m.truncated ? '+' : ''} Bilder`);
+    else if (m.type === 'lnc') details.push(`${m.dbCount || 1} DB-Ordner`);
+    else if (m.files > 0) details.push(`${m.files} Datei${m.files === 1 ? '' : 'en'}`);
+    details.push(fmtBytes(m.bytes));
+    if (m.hasConfigXml) details.push('config.xml ✓');
+    const pill = m.enabled
+      ? '<span class="pill online">Aktiv</span>'
+      : '<span class="pill offline">Deaktiviert</span>';
+
+    return `
+      <div class="mod-card ${m.enabled ? '' : 'disabled'}" data-mod-idx="${idx}">
+        <div class="mod-card-left">
+          <div class="mod-card-top">
+            <span class="mod-name">${escapeHtml(m.name)}</span>
+            <span class="mod-cat-badge">${CAT_LABELS[m.category] || escapeHtml(m.category)}</span>
+            ${pill}
+          </div>
+          <div class="mod-meta">${escapeHtml(details.join(' · '))}</div>
+        </div>
+        <div class="mod-card-actions">
+          <button type="button" class="btn-ghost small" data-mod-action="toggle" ${modBusy ? 'disabled' : ''}>${m.enabled ? '⏸️ Aus' : '▶️ An'}</button>
+          <button type="button" class="btn-ghost small" data-mod-action="open" title="Im Explorer öffnen">📂</button>
+          <button type="button" class="btn-danger-ghost" data-mod-action="delete" title="Deinstallieren" ${modBusy ? 'disabled' : ''}>🗑️</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function refreshMods() {
+  try {
+    modState = await window.coTrainer.listMods();
+    renderMods();
+  } catch (err) {
+    showModProgress(`⚠️ Fehler beim Scannen: ${err.message || err}`, true);
+  }
+}
+
+async function installModPaths(paths) {
+  if (!paths || paths.length === 0 || modBusy) return;
+  modBusy = true;
+  renderMods();
+  const category = modCategorySelect.value || 'auto';
+  try {
+    for (const p of paths) {
+      showModProgress(`Installiere ${p}...`);
+      const res = await window.coTrainer.installMod({ sourcePath: p, category });
+      if (res?.mods) modState = res;
+    }
+    renderMods();
+  } catch (err) {
+    showModProgress(`❌ ${err.message || err}`, true);
+  } finally {
+    modBusy = false;
+    renderMods();
+  }
+}
+
+window.coTrainer.onModsProgress((line) => showModProgress(line, false));
+
+modFilterBar.addEventListener('click', (e) => {
+  const pill = e.target.closest('.filter-pill');
+  if (!pill) return;
+  modFilter = pill.dataset.filter;
+  renderMods();
+});
+
+document.getElementById('modRefreshBtn').addEventListener('click', refreshMods);
+document.getElementById('modOpenGraphicsBtn').addEventListener('click', () => {
+  if (modState.graphicsDir) window.coTrainer.openModPath(modState.graphicsDir);
+});
+document.getElementById('modPickUserDirBtn').addEventListener('click', async () => {
+  const res = await window.coTrainer.pickModUserDir();
+  if (res && !res.canceled && res.mods) {
+    modState = res;
+    renderMods();
+  }
+});
+document.getElementById('modInstallFileBtn').addEventListener('click', async () => {
+  const files = await window.coTrainer.pickModFiles();
+  if (files?.length) await installModPaths(files);
+});
+document.getElementById('modInstallFolderBtn').addEventListener('click', async () => {
+  const folder = await window.coTrainer.pickModFolder();
+  if (folder) await installModPaths([folder]);
+});
+
+// Drag & Drop support on Dropzone
+['dragenter', 'dragover'].forEach(ev => {
+  modDropZone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    modDropZone.classList.add('dragover');
+  });
+});
+['dragleave', 'drop'].forEach(ev => {
+  modDropZone.addEventListener(ev, (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    modDropZone.classList.remove('dragover');
+  });
+});
+modDropZone.addEventListener('drop', async (e) => {
+  const files = [...(e.dataTransfer?.files || [])];
+  const paths = files.map(f => {
+    try { return window.coTrainer.getPathForFile(f); } catch { return f.path || ''; }
+  }).filter(Boolean);
+  if (paths.length > 0) await installModPaths(paths);
+});
+
+modsListEl.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-mod-action]');
+  if (!btn || modBusy) return;
+  const card = btn.closest('.mod-card');
+  const idx = parseInt(card?.dataset.modIdx, 10);
+  const filtered = modFilter === 'all' ? modState.mods : modState.mods.filter(m => m.category === modFilter);
+  const mod = filtered[idx];
+  if (!mod) return;
+
+  const action = btn.dataset.modAction;
+  if (action === 'open') {
+    window.coTrainer.openModPath(mod.path);
+    return;
+  }
+  if (action === 'delete') {
+    if (!confirm(`Mod "${mod.name}" wirklich löschen?`)) return;
+    modBusy = true;
+    renderMods();
+    try {
+      modState = await window.coTrainer.deleteMod(mod);
+      showModProgress(`🗑️ "${mod.name}" gelöscht.`);
+    } catch (err) {
+      showModProgress(`❌ ${err.message || err}`, true);
+    } finally {
+      modBusy = false;
+      renderMods();
+    }
+    return;
+  }
+  if (action === 'toggle') {
+    modBusy = true;
+    renderMods();
+    try {
+      modState = await window.coTrainer.toggleMod(mod);
+      showModProgress(`${mod.enabled ? '⏸️ Deaktiviert' : '▶️ Aktiviert'}: ${mod.name}`);
+    } catch (err) {
+      showModProgress(`❌ ${err.message || err}`, true);
+    } finally {
+      modBusy = false;
+      renderMods();
+    }
+  }
+});
+
+document.querySelectorAll('.source-link').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.url) window.coTrainer.openExternal(btn.dataset.url);
+  });
 });
 
 updateDismissBtn.addEventListener('click', () => {

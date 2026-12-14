@@ -6,6 +6,7 @@ const fmApi = require('./src/fmApi');
 const { runCoTrainerTurn } = require('./src/geminiAgent');
 const { initUpdater } = require('./src/updater');
 const setupManager = require('./src/setupManager');
+const modManager = require('./src/modManager');
 
 const FM_API_DIR = process.env.FM27_API_DIR || 'E:\\Codes\\tools\\fm\\MCPFM\\src\\FootballManager\\FootballManager.Api';
 const FM_API_DLL = path.join(FM_API_DIR, 'bin', 'Debug', 'net10.0', 'FootballManager.Api.dll');
@@ -32,6 +33,7 @@ function loadConfig() {
     alwaysOnTop: true,
     opacity: 0.96,
     fm27Dir: '',
+    fm27UserDir: '',
     mcpfmDir: ''
   };
   try {
@@ -312,4 +314,114 @@ ipcMain.handle('setup:startApi', async () => {
   await ensureFmApiRunning();
   await new Promise(r => setTimeout(r, 1500));
   return setupManager.detectEnvironment(loadConfig());
+});
+
+// Mod Manager IPC Handlers
+ipcMain.handle('mods:list', async () => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  const res = await modManager.listInstalledMods({
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+  if (!cfg.fm27UserDir && res.fm27UserDir) {
+    cfg.fm27UserDir = res.fm27UserDir;
+    saveConfig(cfg);
+  }
+  return res;
+});
+
+ipcMain.handle('mods:pickUserDir', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'FM27 Benutzerordner wählen (Sports Interactive\\Football Manager 27)',
+    properties: ['openDirectory']
+  });
+  if (res.canceled || !res.filePaths?.[0]) return { canceled: true };
+  const cfg = loadConfig();
+  cfg.fm27UserDir = res.filePaths[0];
+  saveConfig(cfg);
+  const env = await setupManager.detectEnvironment(cfg);
+  const list = await modManager.listInstalledMods({
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+  return { canceled: false, ...list };
+});
+
+ipcMain.handle('mods:pickFile', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'FM27 Mod-Archiv oder Datei wählen (Trikots, Logos, Faces, .lnc, .fmf)',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'FM27 Mods & Archive', extensions: ['zip', '7z', 'rar', 'lnc', 'fmf'] },
+      { name: 'Alle Dateien', extensions: ['*'] }
+    ]
+  });
+  if (res.canceled || !res.filePaths?.length) return [];
+  return res.filePaths;
+});
+
+ipcMain.handle('mods:pickFolder', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Entpackten Mod-Ordner wählen (z. B. Trikots, Logos, Faces, Skin)',
+    properties: ['openDirectory']
+  });
+  if (res.canceled || !res.filePaths?.[0]) return '';
+  return res.filePaths[0];
+});
+
+ipcMain.handle('mods:install', async (event, { sourcePath, category }) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  const result = await modManager.installMod({
+    sourcePath,
+    category: category || 'auto',
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir,
+    onProgress: (line) => event.sender.send('mods:progress', line)
+  });
+  const list = await modManager.listInstalledMods({
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+  return { result, ...list };
+});
+
+ipcMain.handle('mods:toggle', async (_ev, mod) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  await modManager.toggleMod({
+    mod,
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+  return modManager.listInstalledMods({
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+});
+
+ipcMain.handle('mods:delete', async (_ev, mod) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  await modManager.deleteMod({
+    mod,
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+  return modManager.listInstalledMods({
+    fm27UserDir: cfg.fm27UserDir,
+    fm27GameDir: env.fm27Dir || cfg.fm27Dir
+  });
+});
+
+ipcMain.handle('mods:openPath', async (_ev, targetPath) => {
+  if (!targetPath || !fs.existsSync(targetPath)) return false;
+  const st = fs.statSync(targetPath);
+  if (st.isFile()) {
+    shell.showItemInFolder(targetPath);
+  } else {
+    await shell.openPath(targetPath);
+  }
+  return true;
 });

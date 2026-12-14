@@ -12,6 +12,10 @@
     <div class="titlebar-left">
       <span class="logo-dot"></span>
       <span class="app-title">FM27 CO-TRAINER</span>
+      <div class="nav-tabs">
+        <button id="navCoTrainer" class="nav-tab active" type="button">⚽ Co-Trainer</button>
+        <button id="navModManager" class="nav-tab" type="button">📦 Mods</button>
+      </div>
       <span id="clubBadge" class="club-badge">Verbinde...</span>
       <span id="hotkeyHint" class="hotkey-hint" title="Overlay global ein-/ausblenden">Alt+C</span>
     </div>
@@ -30,7 +34,7 @@
     </div>
   </header>
 
-  <main class="layout">
+  <main id="coTrainerView" class="layout">
     <!-- Live Dashboard Sidebar -->
     <aside class="sidebar">
       <div class="card" id="statusCard">
@@ -101,6 +105,72 @@
         <button id="sendBtn" type="submit" class="btn-primary">Senden</button>
       </form>
     </section>
+  </main>
+
+  <!-- FM27 Mod Manager View -->
+  <main id="modManagerView" class="mod-layout hidden">
+    <div class="mod-header">
+      <div>
+        <div class="mod-heading">📦 FM27 Mod Manager</div>
+        <div id="modUserDirLabel" class="muted" style="font-size:11.5px;">Suche FM27-Ordner...</div>
+      </div>
+      <div class="mod-header-actions">
+        <button id="modOpenGraphicsBtn" type="button" class="btn-ghost small">📂 Graphics öffnen</button>
+        <button id="modPickUserDirBtn" type="button" class="btn-ghost small">📁 Benutzerordner</button>
+        <button id="modRefreshBtn" type="button" class="btn-ghost small">🔄 Neu scannen</button>
+      </div>
+    </div>
+
+    <div id="modDropZone" class="dropzone">
+      <div class="dropzone-left">
+        <div class="dropzone-title">👕 Trikots, Logos, Gesichter, Echte Namen &amp; Skins installieren</div>
+        <div class="dropzone-sub">
+          Zieh einfach eine <strong>.zip / .7z / .rar / .lnc / .fmf</strong> oder einen entpackten Mod-Ordner hier rein – oder wähle sie per Button.
+        </div>
+      </div>
+      <div class="dropzone-controls">
+        <select id="modCategorySelect" class="mod-cat-select" title="Ziel-Kategorie">
+          <option value="auto">🤖 Automatisch erkennen</option>
+          <option value="kits">👕 Trikots (2D/3D Kits)</option>
+          <option value="logos">🛡️ Logos / Wappen</option>
+          <option value="faces">🧑 Gesichter (Faces)</option>
+          <option value="lnc">🏆 Echte Namen (.lnc)</option>
+          <option value="editor">⚙️ Editor Data (.fmf)</option>
+          <option value="skins">🎨 Skins</option>
+        </select>
+        <button id="modInstallFileBtn" type="button" class="btn-primary small">📄 Archiv / Datei</button>
+        <button id="modInstallFolderBtn" type="button" class="btn-ghost small">📁 Ordner</button>
+      </div>
+    </div>
+
+    <div id="modProgressBox" class="mod-progress hidden"></div>
+
+    <div id="modFilterBar" class="mod-filters">
+      <button class="filter-pill active" data-filter="all" type="button">Alle</button>
+      <button class="filter-pill" data-filter="kits" type="button">👕 Trikots</button>
+      <button class="filter-pill" data-filter="logos" type="button">🛡️ Logos</button>
+      <button class="filter-pill" data-filter="faces" type="button">🧑 Gesichter</button>
+      <button class="filter-pill" data-filter="lnc" type="button">🏆 Echte Namen</button>
+      <button class="filter-pill" data-filter="editor" type="button">⚙️ Editor Data</button>
+      <button class="filter-pill" data-filter="skins" type="button">🎨 Skins</button>
+    </div>
+
+    <div id="modsList" class="mods-list">
+      <div class="muted">Lade installierte Mods...</div>
+    </div>
+
+    <div class="mod-footer">
+      <div class="mod-sources">
+        <span class="muted">Mod-Quellen:</span>
+        <button type="button" class="source-link" data-url="https://sortitoutsi.net/graphics/kits">👕 Sortitoutsi Trikots</button>
+        <button type="button" class="source-link" data-url="https://www.fmscout.com/c-kits.html">👕 FMScout Trikots</button>
+        <button type="button" class="source-link" data-url="https://www.tcmlogos.com/download-tcm27/">🛡️ TCM27 Logos (Gratis)</button>
+        <button type="button" class="source-link" data-url="https://sortitoutsi.net/graphics/style/1/cut-out-player-faces">🧑 Cut-Out Facepack</button>
+      </div>
+      <div class="muted" style="font-size:11px;">
+        ℹ️ In FM27 werden neue Grafiken beim nächsten Spielstart automatisch geladen.
+      </div>
+    </div>
   </main>
 
   <!-- Settings Modal -->

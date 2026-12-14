@@ -3,6 +3,7 @@
 A lightweight Windows desktop app and in-game overlay (`Alt + C`) that acts as your live AI Assistant Manager for **Football Manager 27** — connected directly to your running save via the local **MCPFM** API and powered by **Google Gemini**.
 
 ## What It Can Do
+- **Built-In FM27 Mod Manager:** Drag & drop `.zip`, `.7z`, `.rar`, `.lnc`, `.fmf`, or folders to install **2D/3D Kits**, **Logos**, **Facepacks**, **Real Name Fixes (`.lnc` across all DB folders)**, **Editor Data (`.fmf`)**, and **Skins** with automatic category detection, one-click enable/disable toggles, and uninstall.
 - **Built-In Setup Assistant (Auto-Detect & Installer):** Automatically detects your Football Manager 27 installation, **BepInEx 6**, and **[MCPFM](https://github.com/FootballManagerMCP/FootballManagerMCP)** — and offers guided 1-click installation inside the app if anything is missing.
 - **Live FM27 Save Integration (Read-Only):** Reads your live tactics, squad, injuries, loans, registrations, finances, schedule, opposition reports, inbox, scouting shortlist, and live match stats in real time — without ever modifying your save.
 - **In-Game Overlay Mode:** Toggle the window directly over Football Manager 27 at any time with a global hotkey (`Alt + C`, customizable), *Always on Top*, and adjustable opacity (set FM27 to *Borderless Windowed*).
