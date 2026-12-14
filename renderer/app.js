@@ -1,0 +1,428 @@
+const messagesEl = document.getElementById('messages');
+const chatForm = document.getElementById('chatForm');
+const chatInput = document.getElementById('chatInput');
+const sendBtn = document.getElementById('sendBtn');
+const liveStatusRow = document.getElementById('liveStatusRow');
+const liveStatusText = document.getElementById('liveStatusText');
+
+const clubBadge = document.getElementById('clubBadge');
+const hotkeyHint = document.getElementById('hotkeyHint');
+const connPill = document.getElementById('connPill');
+const statusBody = document.getElementById('statusBody');
+const financesBody = document.getElementById('financesBody');
+const squadBody = document.getElementById('squadBody');
+const nextBody = document.getElementById('nextBody');
+
+const apiKeyBanner = document.getElementById('apiKeyBanner');
+const updateBanner = document.getElementById('updateBanner');
+const updateBannerText = document.getElementById('updateBannerText');
+const updateActionBtn = document.getElementById('updateActionBtn');
+const updateDismissBtn = document.getElementById('updateDismissBtn');
+const versionLabel = document.getElementById('versionLabel');
+const updateStatusHint = document.getElementById('updateStatusHint');
+const checkUpdateBtn = document.getElementById('checkUpdateBtn');
+const settingsModal = document.getElementById('settingsModal');
+const apiKeyInput = document.getElementById('apiKeyInput');
+const modelSelect = document.getElementById('modelSelect');
+const hotkeySelect = document.getElementById('hotkeySelect');
+const alwaysOnTopCheck = document.getElementById('alwaysOnTopCheck');
+const opacitySlider = document.getElementById('opacitySlider');
+const pinBtn = document.getElementById('pinBtn');
+
+let config = {};
+let history = [];
+let busy = false;
+let latestUpdateState = null;
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderInline(text) {
+  let out = escapeHtml(text);
+  out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  return out;
+}
+
+function renderMarkdown(md) {
+  const lines = String(md || '').replace(/\r/g, '').split('\n');
+  let html = '';
+  let inList = false;
+  let inTable = false;
+
+  const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
+  const closeTable = () => { if (inTable) { html += '</tbody></table>'; inTable = false; } };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      closeList();
+      closeTable();
+      continue;
+    }
+
+    // Markdown table
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      closeList();
+      const cells = trimmed.slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
+      if (!inTable) {
+        const nextLine = (lines[i + 1] || '').trim();
+        const isHeader = nextLine.startsWith('|') && nextLine.includes('---');
+        html += '<table>';
+        if (isHeader) {
+          html += '<thead><tr>' + cells.map(c => `<th>${renderInline(c)}</th>`).join('') + '</tr></thead><tbody>';
+        } else {
+          html += '<tbody><tr>' + cells.map(c => `<td>${renderInline(c)}</td>`).join('') + '</tr>';
+        }
+        inTable = true;
+      } else {
+        html += '<tr>' + cells.map(c => `<td>${renderInline(c)}</td>`).join('') + '</tr>';
+      }
+      continue;
+    } else {
+      closeTable();
+    }
+
+    if (/^---+$/.test(trimmed)) {
+      closeList();
+      html += '<hr />';
+      continue;
+    }
+
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      closeList();
+      const lvl = Math.min(4, hMatch[1].length);
+      html += `<h${lvl}>${renderInline(hMatch[2])}</h${lvl}>`;
+      continue;
+    }
+
+    const liMatch = trimmed.match(/^([*\-•]|\d+\.)\s+(.+)$/);
+    if (liMatch) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${renderInline(liMatch[2])}</li>`;
+      continue;
+    }
+
+    closeList();
+    html += `<p>${renderInline(trimmed)}</p>`;
+  }
+
+  closeList();
+  closeTable();
+  return html;
+}
+
+function appendMessage(msg) {
+  const div = document.createElement('div');
+  div.className = `msg ${msg.role}`;
+  if (msg.role === 'assistant') {
+    div.innerHTML = renderMarkdown(msg.text);
+    const metaParts = [];
+    if (msg.toolsUsed && msg.toolsUsed.length > 0) {
+      const unique = [...new Set(msg.toolsUsed)];
+      metaParts.push(`📡 Live-Daten: ${unique.join(', ')}`);
+    }
+    if (msg.usedModel) {
+      metaParts.push(`🤖 ${msg.usedModel}`);
+    }
+    if (metaParts.length > 0) {
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.textContent = metaParts.join(' · ');
+      div.appendChild(meta);
+    }
+  } else {
+    div.textContent = msg.text;
+  }
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function renderAllMessages() {
+  messagesEl.innerHTML = '';
+  if (history.length === 0) {
+    appendMessage({
+      role: 'assistant',
+      text: '### 👋 Bereit an der Seitenlinie!\nIch bin direkt mit deinem laufenden **Football Manager 27** verbunden (**Taktik, Live-Spiel, Kader, Verletzte, Finanzen & Scouting**).\n\nKlick links auf einen **Schnell-Befehl** oder schreib mir einfach deine Frage – und mit **`' + (config.hotkey || 'Alt+C') + '`** blendest du mich jederzeit direkt über FM27 ein oder aus! ⚽'
+    });
+    return;
+  }
+  for (const m of history) appendMessage(m);
+}
+
+function fmtMoney(val, currency) {
+  if (val == null) return '—';
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  const sym = currency === 'EUR' ? '€' : '£';
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1).replace('.', ',')} Mio. ${sym}`;
+  if (abs >= 1_000) return `${sign}${Math.round(abs / 1_000)}K ${sym}`;
+  return `${sign}${abs} ${sym}`;
+}
+
+async function refreshDashboard() {
+  const snap = await window.coTrainer.refreshDashboard();
+  if (!snap || !snap.connected) {
+    connPill.className = 'pill offline';
+    connPill.textContent = 'Offline';
+    clubBadge.textContent = 'Kein Spielstand';
+    statusBody.innerHTML = '<span class="muted">FM27 nicht gestartet oder kein Spielstand geladen.</span>';
+    financesBody.innerHTML = '<span class="muted">—</span>';
+    squadBody.innerHTML = '<span class="muted">—</span>';
+    nextBody.innerHTML = '<span class="muted">—</span>';
+    return;
+  }
+
+  const { status, squad, finances, matches, liveMatch } = snap;
+  clubBadge.textContent = `${status.club || 'FM27'} · ${status.gameDate || ''}`;
+
+  if (liveMatch) {
+    connPill.className = 'pill live';
+    connPill.textContent = 'LIVE-SPIEL';
+  } else {
+    connPill.className = 'pill online';
+    connPill.textContent = 'Verbunden';
+  }
+
+  const ov = matches?.overall;
+  const recordStr = ov ? `${ov.won}S · ${ov.drawn}U · ${ov.lost}N (${ov.goalsFor}:${ov.goalsAgainst})` : 'Saisonstart';
+  statusBody.innerHTML = `
+    <div class="stat-row"><span>Verein</span><span class="stat-val">${escapeHtml(status.club || '—')}</span></div>
+    <div class="stat-row"><span>Datum</span><span class="stat-val">${escapeHtml(status.gameDate || '—')}</span></div>
+    <div class="stat-row"><span>Bilanz</span><span class="stat-val">${escapeHtml(recordStr)}</span></div>
+  `;
+
+  if (finances) {
+    const pct = Math.min(100, Math.round(finances.wageUsedPct || 0));
+    financesBody.innerHTML = `
+      <div class="stat-row"><span>Transferbudget</span><span class="stat-val">${escapeHtml(fmtMoney(finances.transferBudget, finances.currency))}</span></div>
+      <div class="stat-row"><span>Gehalt</span><span class="stat-val">${pct} % genutzt</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      <div class="muted" style="font-size:11px;margin-top:4px;">${escapeHtml(finances.wageSpendingText || '')} / ${escapeHtml(finances.wageBudgetText || '')}</div>
+    `;
+  } else {
+    financesBody.innerHTML = '<span class="muted">Nicht verfügbar</span>';
+  }
+
+  if (squad) {
+    const injList = (squad.injured || []).slice(0, 4).map(p =>
+      `<div class="inj-item">🩹 <strong>${escapeHtml(p.name)}</strong> (${escapeHtml(p.injury?.return || 'Verletzt')})</div>`
+    ).join('');
+    squadBody.innerHTML = `
+      <div class="stat-row"><span>Aktiv im Training</span><span class="stat-val">${squad.active} Profis</span></div>
+      <div class="stat-row"><span>Verliehen</span><span class="stat-val">${(squad.loanedOut || []).length}</span></div>
+      <div class="stat-row"><span>Verletzt</span><span class="stat-val">${(squad.injured || []).length}</span></div>
+      ${injList || '<div class="muted" style="font-size:11px;margin-top:4px;">Alle fit! 🎉</div>'}
+    `;
+  }
+
+  if (matches?.upcoming?.length) {
+    nextBody.innerHTML = matches.upcoming.map(m =>
+      `<div class="match-item"><strong>${escapeHtml(m.date)}</strong> · ${m.venue === 'Home' ? '🏠' : '✈️'} ${escapeHtml(m.opponent)} <span class="muted">(${escapeHtml(m.competition)})</span></div>`
+    ).join('');
+  } else {
+    nextBody.innerHTML = '<span class="muted">Keine Spiele geplant</span>';
+  }
+}
+
+async function handleSend(text) {
+  const clean = (text || '').trim();
+  if (!clean || busy) return;
+
+  busy = true;
+  sendBtn.disabled = true;
+  const userMsg = { role: 'user', text: clean };
+  const priorHistory = [...history];
+  history.push(userMsg);
+  appendMessage(userMsg);
+  await window.coTrainer.saveHistory(history);
+
+  liveStatusRow.classList.remove('hidden');
+  liveStatusText.textContent = 'Denke nach...';
+
+  try {
+    const res = await window.coTrainer.sendChat({ userText: clean, history: priorHistory });
+    const botMsg = { role: 'assistant', text: res.text, toolsUsed: res.toolsUsed, usedModel: res.usedModel };
+    history.push(botMsg);
+    appendMessage(botMsg);
+    await window.coTrainer.saveHistory(history);
+    refreshDashboard();
+  } catch (err) {
+    appendMessage({ role: 'error', text: `⚠️ ${err.message || err}` });
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    liveStatusRow.classList.add('hidden');
+    chatInput.focus();
+  }
+}
+
+function openSettings() {
+  apiKeyInput.value = config.apiKey || '';
+  modelSelect.value = config.model || 'gemini-3.8-flash';
+  hotkeySelect.value = config.hotkey || 'Alt+C';
+  alwaysOnTopCheck.checked = Boolean(config.alwaysOnTop);
+  settingsModal.classList.remove('hidden');
+}
+
+function closeSettings() {
+  settingsModal.classList.add('hidden');
+}
+
+// Event bindings
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const val = chatInput.value;
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+  handleSend(val);
+});
+
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    chatForm.requestSubmit();
+  }
+});
+
+chatInput.addEventListener('input', () => {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 110) + 'px';
+});
+
+document.querySelectorAll('.quick-btn').forEach(btn => {
+  btn.addEventListener('click', () => handleSend(btn.dataset.prompt));
+});
+
+document.getElementById('minBtn').addEventListener('click', () => window.coTrainer.minimize());
+document.getElementById('closeBtn').addEventListener('click', () => window.coTrainer.close());
+document.getElementById('refreshBtn').addEventListener('click', () => refreshDashboard());
+document.getElementById('clearBtn').addEventListener('click', async () => {
+  history = [];
+  await window.coTrainer.clearHistory();
+  renderAllMessages();
+});
+
+pinBtn.addEventListener('click', async () => {
+  const pinned = await window.coTrainer.togglePin();
+  config.alwaysOnTop = pinned;
+  pinBtn.classList.toggle('active', pinned);
+});
+
+opacitySlider.addEventListener('input', async () => {
+  await window.coTrainer.setOpacity(parseFloat(opacitySlider.value));
+});
+
+document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.getElementById('bannerSettingsBtn').addEventListener('click', openSettings);
+document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+document.getElementById('cancelSettingsBtn').addEventListener('click', closeSettings);
+
+document.getElementById('toggleKeyBtn').addEventListener('click', () => {
+  apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+});
+
+document.getElementById('aiStudioLink').addEventListener('click', (e) => {
+  e.preventDefault();
+  window.coTrainer.openExternal('https://aistudio.google.com/apikey');
+});
+
+document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+  const res = await window.coTrainer.saveConfig({
+    apiKey: apiKeyInput.value.trim(),
+    model: modelSelect.value,
+    hotkey: hotkeySelect.value,
+    alwaysOnTop: alwaysOnTopCheck.checked
+  });
+  config = res.config;
+  hotkeyHint.textContent = config.hotkey || 'Alt+C';
+  pinBtn.classList.toggle('active', Boolean(config.alwaysOnTop));
+  apiKeyBanner.classList.toggle('hidden', Boolean(config.apiKey));
+  closeSettings();
+});
+
+window.coTrainer.onChatStatus((text) => {
+  liveStatusText.textContent = text;
+});
+
+function applyUpdateState(info) {
+  if (!info) return;
+  latestUpdateState = info;
+  if (info.currentVersion && versionLabel) {
+    versionLabel.textContent = `Version v${info.currentVersion}`;
+  }
+  if (info.message && updateStatusHint) {
+    updateStatusHint.textContent = info.message;
+  }
+
+  if (info.state === 'available' || info.state === 'downloading') {
+    updateBannerText.textContent = `⬇️ ${info.message || 'Update wird heruntergeladen...'}`;
+    updateActionBtn.classList.add('hidden');
+    updateBanner.classList.remove('hidden');
+  } else if (info.state === 'downloaded') {
+    updateBannerText.textContent = `✅ Update v${info.version} heruntergeladen und bereit!`;
+    updateActionBtn.textContent = 'Neu starten & installieren';
+    updateActionBtn.classList.remove('hidden');
+    updateBanner.classList.remove('hidden');
+  } else if (info.state === 'available-manual') {
+    updateBannerText.textContent = `🆕 Neues Release v${info.version} auf GitHub verfügbar!`;
+    updateActionBtn.textContent = 'Release öffnen';
+    updateActionBtn.classList.remove('hidden');
+    updateBanner.classList.remove('hidden');
+  }
+}
+
+window.coTrainer.onUpdateStatus(applyUpdateState);
+
+updateDismissBtn.addEventListener('click', () => {
+  updateBanner.classList.add('hidden');
+});
+
+updateActionBtn.addEventListener('click', () => {
+  if (!latestUpdateState) return;
+  if (latestUpdateState.state === 'downloaded') {
+    window.coTrainer.installUpdate();
+  } else if (latestUpdateState.releaseUrl) {
+    window.coTrainer.openExternal(latestUpdateState.releaseUrl);
+  }
+});
+
+checkUpdateBtn.addEventListener('click', async () => {
+  checkUpdateBtn.disabled = true;
+  updateStatusHint.textContent = 'Prüfe GitHub Releases...';
+  try {
+    const st = await window.coTrainer.checkForUpdates();
+    applyUpdateState(st);
+  } finally {
+    checkUpdateBtn.disabled = false;
+  }
+});
+
+async function init() {
+  config = await window.coTrainer.getConfig();
+  history = await window.coTrainer.getHistory();
+
+  hotkeyHint.textContent = config.hotkey || 'Alt+C';
+  pinBtn.classList.toggle('active', Boolean(config.alwaysOnTop));
+  opacitySlider.value = String(config.opacity || 0.96);
+  apiKeyBanner.classList.toggle('hidden', Boolean(config.apiKey));
+
+  const updStatus = await window.coTrainer.getUpdateStatus();
+  applyUpdateState(updStatus);
+
+  renderAllMessages();
+  refreshDashboard();
+  setInterval(refreshDashboard, 45000);
+}
+
+init();

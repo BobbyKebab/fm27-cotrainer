@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FM27 Co-Trainer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Custom Frameless Titlebar -->
+  <header class="titlebar">
+    <div class="titlebar-left">
+      <span class="logo-dot"></span>
+      <span class="app-title">FM27 CO-TRAINER</span>
+      <span id="clubBadge" class="club-badge">Verbinde...</span>
+      <span id="hotkeyHint" class="hotkey-hint" title="Overlay global ein-/ausblenden">Alt+C</span>
+    </div>
+    <div class="titlebar-right">
+      <label class="opacity-wrap" title="Transparenz für Overlay-Modus">
+        <span>👁️</span>
+        <input id="opacitySlider" type="range" min="0.58" max="1" step="0.02" value="0.96" />
+      </label>
+      <button id="pinBtn" class="icon-btn active" title="Immer im Vordergrund (Overlay über FM27)">📌</button>
+      <button id="refreshBtn" class="icon-btn" title="Live-Daten neu laden">🔄</button>
+      <button id="clearBtn" class="icon-btn" title="Neuer Chat">🗑️</button>
+      <button id="settingsBtn" class="icon-btn" title="Einstellungen (Gemini API-Key & Hotkey)">⚙️</button>
+      <button id="minBtn" class="win-btn" title="Minimieren">—</button>
+      <button id="closeBtn" class="win-btn close" title="Schließen">✕</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Live Dashboard Sidebar -->
+    <aside class="sidebar">
+      <div class="card" id="statusCard">
+        <div class="card-head">
+          <span>LIVE-STATUS</span>
+          <span id="connPill" class="pill offline">Offline</span>
+        </div>
+        <div id="statusBody" class="card-body muted">Warte auf Football Manager 27...</div>
+      </div>
+
+      <div class="card" id="financesCard">
+        <div class="card-head"><span>FINANZEN</span></div>
+        <div id="financesBody" class="card-body muted">—</div>
+      </div>
+
+      <div class="card" id="squadCard">
+        <div class="card-head"><span>KADER & VERLETZTE</span></div>
+        <div id="squadBody" class="card-body muted">—</div>
+      </div>
+
+      <div class="card" id="nextCard">
+        <div class="card-head"><span>NÄCHSTE SPIELE</span></div>
+        <div id="nextBody" class="card-body muted">—</div>
+      </div>
+
+      <div class="quick-actions">
+        <div class="quick-title">SCHNELL-BEFEHLE</div>
+        <button class="quick-btn" data-prompt="Gib mir ein komplettes Live-Kader-Update (inkl. Verletzte, Verliehene & Registrierungen).">📋 Kader-Update</button>
+        <button class="quick-btn" data-prompt="Analysiere unseren nächsten Gegner und nenn mir meine beste, frischeste Startelf mit Rollen.">⚽ Top-Aufstellung</button>
+        <button class="quick-btn" data-prompt="Prüfe meine aktuelle Live-Taktik (Formation, Rollen mB/oB und Teamanweisungen) auf Widersprüche oder Verbesserungen.">🔍 Taktik-Check</button>
+        <button class="quick-btn live" data-prompt="Schau in mein laufendes Live-Spiel (Halbzeit/aktuell): Was läuft gut, was schlecht, wen soll ich einwechseln und was taktisch anpassen?">🔴 Live-Spiel-Check</button>
+        <button class="quick-btn" data-prompt="Prüfe Kader, Finanzen und meine Scouting-Empfehlungen: Wo sind unsere größten Transfer-Baustellen und wen empfiehlst du?">💰 Transfer-Check</button>
+      </div>
+    </aside>
+
+    <!-- Co-Trainer Chat -->
+    <section class="chat-pane">
+      <div id="apiKeyBanner" class="banner hidden">
+        <span>🔑 Trage zuerst deinen kostenlosen <strong>Google Gemini API-Key</strong> ein, damit der Co-Trainer antworten kann.</span>
+        <button id="bannerSettingsBtn" class="btn-primary small">API-Key eintragen</button>
+      </div>
+
+      <div id="updateBanner" class="banner update-banner hidden">
+        <span id="updateBannerText">⬇️ Update verfügbar</span>
+        <div class="banner-actions">
+          <button id="updateActionBtn" class="btn-primary small hidden">Jetzt installieren</button>
+          <button id="updateDismissBtn" class="btn-ghost small">✕</button>
+        </div>
+      </div>
+
+      <div id="messages" class="messages"></div>
+
+      <div id="liveStatusRow" class="status-row hidden">
+        <span class="spinner"></span>
+        <span id="liveStatusText">Prüfe Live-Daten...</span>
+      </div>
+
+      <form id="chatForm" class="composer">
+        <textarea id="chatInput" rows="1" placeholder="Frag deinen Co-Trainer (z. B. 'Wie sollen wir gegen Real spielen?' oder 'Check mal Live-Halbzeit')..."></textarea>
+        <button id="sendBtn" type="submit" class="btn-primary">Senden</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>⚙️ Einstellungen</h2>
+        <button id="closeSettingsBtn" class="win-btn">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="apiKeyInput">Google Gemini API-Key</label>
+        <div class="input-row">
+          <input id="apiKeyInput" type="password" placeholder="AIzaSy..." autocomplete="off" />
+          <button id="toggleKeyBtn" type="button" class="btn-ghost">👁️</button>
+        </div>
+        <div class="hint">
+          Kostenlos erstellen in Google AI Studio:
+          <a href="#" id="aiStudioLink">aistudio.google.com/apikey</a>
+          (wird nur lokal auf deinem PC gespeichert)
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="modelSelect">Gemini-Modell</label>
+        <select id="modelSelect">
+          <option value="gemini-3.8-flash">Gemini 3.8 Flash (Empfohlen – Auto-Fallback auf 3.5 Flash Lite)</option>
+          <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Free Tier – blitzschnell &amp; stabil)</option>
+          <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Free Tier – Backup)</option>
+          <option value="gemini-4-neon">Gemini 4 Neon (AI Studio Billing erforderlich)</option>
+          <option value="gemini-4-carbon">Gemini 4 Carbon (AI Studio Billing erforderlich)</option>
+        </select>
+        <div class="hint">Bei Auslastung/Limit wechselt die App automatisch auf das nächste freie Flash-Modell.</div>
+      </div>
+
+      <div class="field">
+        <label for="hotkeySelect">Globaler Overlay-Hotkey (über FM27)</label>
+        <select id="hotkeySelect">
+          <option value="Alt+C">Alt + C (Standard)</option>
+          <option value="F9">F9</option>
+          <option value="Alt+X">Alt + X</option>
+          <option value="CommandOrControl+Shift+F">Strg + Shift + F</option>
+        </select>
+        <div class="hint">Tipp: Stell FM27 in den Einstellungen auf <strong>Rahmenloses Vollbild</strong>, dann klappt das Fenster direkt über das Spiel!</div>
+      </div>
+
+      <div class="field checkbox-row">
+        <input id="alwaysOnTopCheck" type="checkbox" checked />
+        <label for="alwaysOnTopCheck">Immer im Vordergrund (Overlay-Modus)</label>
+      </div>
+
+      <div class="field update-box">
+        <div class="update-row">
+          <div>
+            <strong id="versionLabel">Version v1.0.0</strong>
+            <div id="updateStatusHint" class="hint">Auto-Updates via GitHub Releases</div>
+          </div>
+          <button id="checkUpdateBtn" type="button" class="btn-ghost">🔄 Auf Update prüfen</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="cancelSettingsBtn" type="button" class="btn-ghost">Abbrechen</button>
+        <button id="saveSettingsBtn" type="button" class="btn-primary">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
