@@ -1,60 +1,60 @@
 {
-  "name": "fm27-cotrainer",
-  "version": "1.0.0",
-  "description": "FM27 Live Co-Trainer Desktop App & Hotkey Overlay powered by Gemini API & MCPFM",
-  "author": "BobbyKebab",
-  "main": "main.js",
-  "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win --publish never",
-    "release": "electron-builder --win --publish always"
-  },
-  "build": {
-    "appId": "com.bobbykebab.fm27cotrainer",
-    "productName": "FM27 Co-Trainer",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "main.js",
-      "preload.js",
-      "src/**/*",
-      "renderer/**/*",
-      "package.json"
-    ],
-    "win": {
-      "artifactName": "FM27-Co-Trainer-Setup-${version}.${ext}",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "signAndEditExecutable": false
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "FM27 Co-Trainer"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "BobbyKebab",
-        "repo": "fm27-cotrainer",
-        "releaseType": "release"
-      }
-    ]
-  },
-  "dependencies": {
-    "electron-updater": "^6.8.11"
-  },
-  "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^26.18.0"
-  }
+    "name":  "fm27-cotrainer",
+    "version":  "1.1.0",
+    "description":  "FM27 Live Co-Trainer Desktop App \u0026 Hotkey Overlay powered by Gemini API \u0026 MCPFM",
+    "author":  "BobbyKebab",
+    "main":  "main.js",
+    "scripts":  {
+                    "start":  "electron .",
+                    "dist":  "electron-builder --win --publish never",
+                    "release":  "electron-builder --win --publish always"
+                },
+    "build":  {
+                  "appId":  "com.bobbykebab.fm27cotrainer",
+                  "productName":  "FM27 Co-Trainer",
+                  "directories":  {
+                                      "output":  "dist"
+                                  },
+                  "files":  [
+                                "main.js",
+                                "preload.js",
+                                "src/**/*",
+                                "renderer/**/*",
+                                "package.json"
+                            ],
+                  "win":  {
+                              "artifactName":  "FM27-Co-Trainer-Setup-${version}.${ext}",
+                              "target":  [
+                                             {
+                                                 "target":  "nsis",
+                                                 "arch":  [
+                                                              "x64"
+                                                          ]
+                                             }
+                                         ],
+                              "signAndEditExecutable":  false
+                          },
+                  "nsis":  {
+                               "oneClick":  false,
+                               "allowToChangeInstallationDirectory":  true,
+                               "createDesktopShortcut":  true,
+                               "createStartMenuShortcut":  true,
+                               "shortcutName":  "FM27 Co-Trainer"
+                           },
+                  "publish":  [
+                                  {
+                                      "provider":  "github",
+                                      "owner":  "BobbyKebab",
+                                      "repo":  "fm27-cotrainer",
+                                      "releaseType":  "release"
+                                  }
+                              ]
+              },
+    "dependencies":  {
+                         "electron-updater":  "^6.8.11"
+                     },
+    "devDependencies":  {
+                            "electron":  "^35.0.0",
+                            "electron-builder":  "^26.18.0"
+                        }
 }

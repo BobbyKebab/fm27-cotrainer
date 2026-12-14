@@ -1,10 +1,11 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const fmApi = require('./src/fmApi');
 const { runCoTrainerTurn } = require('./src/geminiAgent');
 const { initUpdater } = require('./src/updater');
+const setupManager = require('./src/setupManager');
 
 const FM_API_DIR = process.env.FM27_API_DIR || 'E:\\Codes\\tools\\fm\\MCPFM\\src\\FootballManager\\FootballManager.Api';
 const FM_API_DLL = path.join(FM_API_DIR, 'bin', 'Debug', 'net10.0', 'FootballManager.Api.dll');
@@ -29,7 +30,9 @@ function loadConfig() {
     model: 'gemini-3.8-flash',
     hotkey: 'Alt+C',
     alwaysOnTop: true,
-    opacity: 0.96
+    opacity: 0.96,
+    fm27Dir: '',
+    mcpfmDir: ''
   };
   try {
     const raw = fs.readFileSync(getConfigPath(), 'utf8').replace(/^\uFEFF/, '');
@@ -61,14 +64,19 @@ function saveHistory(messages) {
 
 async function ensureFmApiRunning() {
   try {
-    const res = await fetch('http://localhost:5120/api/v1/status', { signal: AbortSignal.timeout(1500) });
-    if (res.ok || res.status === 503) return true;
+    const res = await fetch('http://localhost:5120/health', { signal: AbortSignal.timeout(1500) });
+    if (res.ok) return true;
   } catch {}
 
-  if (!fs.existsSync(FM_API_DLL)) return false;
-  const dotnetCmd = fs.existsSync(DOTNET_EXE) ? DOTNET_EXE : 'dotnet';
-  apiProcess = spawn(dotnetCmd, [FM_API_DLL, '--urls', 'http://localhost:5120'], {
-    cwd: FM_API_DIR,
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  const apiDll = env.apiDll || (fs.existsSync(FM_API_DLL) ? FM_API_DLL : '');
+  if (!apiDll) return false;
+
+  const apiCwd = path.resolve(path.dirname(apiDll), '..', '..', '..');
+  const dotnetCmd = setupManager.findDotnetExe();
+  apiProcess = spawn(dotnetCmd, [apiDll, '--urls', 'http://localhost:5120'], {
+    cwd: fs.existsSync(apiCwd) ? apiCwd : path.dirname(apiDll),
     windowsHide: true,
     stdio: 'ignore'
   });
@@ -228,3 +236,80 @@ ipcMain.handle('shell:openExternal', (_ev, url) => {
 ipcMain.handle('update:check', () => updater?.checkForUpdates({ manual: true }));
 ipcMain.handle('update:install', () => updater?.installUpdate());
 ipcMain.handle('update:status', () => updater?.getStatus() || { currentVersion: app.getVersion(), state: 'idle' });
+
+// Setup Auto-Detect & 1-Click Installer Handlers
+ipcMain.handle('setup:detect', async () => {
+  const cfg = loadConfig();
+  const status = await setupManager.detectEnvironment(cfg);
+  let changed = false;
+  if (!cfg.fm27Dir && status.fm27Dir) { cfg.fm27Dir = status.fm27Dir; changed = true; }
+  if (!cfg.mcpfmDir && status.mcpfmDir) { cfg.mcpfmDir = status.mcpfmDir; changed = true; }
+  if (changed) saveConfig(cfg);
+  return status;
+});
+
+ipcMain.handle('setup:pickFm27Dir', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Football Manager 27 Spieleordner wählen (enthält fm.exe)',
+    properties: ['openDirectory']
+  });
+  if (res.canceled || !res.filePaths?.[0]) {
+    return { canceled: true, status: await setupManager.detectEnvironment(loadConfig()) };
+  }
+  const picked = res.filePaths[0];
+  if (!fs.existsSync(path.join(picked, 'fm.exe'))) {
+    // Check if user selected parent folder of Game Pass Content/
+    const contentSub = path.join(picked, 'Content');
+    if (fs.existsSync(path.join(contentSub, 'fm.exe'))) {
+      const cfg = loadConfig();
+      cfg.fm27Dir = contentSub;
+      saveConfig(cfg);
+      return { canceled: false, status: await setupManager.detectEnvironment(cfg) };
+    }
+    throw new Error('In diesem Ordner wurde keine fm.exe gefunden. Bitte den Ordner mit der fm.exe (bei Game Pass meist "...\\Football Manager 27\\Content") wählen.');
+  }
+  const cfg = loadConfig();
+  cfg.fm27Dir = picked;
+  saveConfig(cfg);
+  return { canceled: false, status: await setupManager.detectEnvironment(cfg) };
+});
+
+ipcMain.handle('setup:installBepInEx', async (event) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  await setupManager.installBepInEx({
+    fm27Dir: env.fm27Dir,
+    onProgress: (line) => event.sender.send('setup:progress', line)
+  });
+  return setupManager.detectEnvironment(loadConfig());
+});
+
+ipcMain.handle('setup:installPrereq', async (event, which) => {
+  await setupManager.installPrereqWithWinget({
+    which,
+    onProgress: (line) => event.sender.send('setup:progress', line)
+  });
+  return setupManager.detectEnvironment(loadConfig());
+});
+
+ipcMain.handle('setup:installMcpfm', async (event) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  const result = await setupManager.installMcpfm({
+    fm27Dir: env.fm27Dir,
+    mcpfmDir: env.mcpfmDir || cfg.mcpfmDir,
+    onProgress: (line) => event.sender.send('setup:progress', line)
+  });
+  if (result.mcpfmDir) {
+    cfg.mcpfmDir = result.mcpfmDir;
+    saveConfig(cfg);
+  }
+  await ensureFmApiRunning();
+  return setupManager.detectEnvironment(loadConfig());
+});
+
+ipcMain.handle('setup:startApi', async () => {
+  await ensureFmApiRunning();
+  await new Promise(r => setTimeout(r, 1500));
+  return setupManager.detectEnvironment(loadConfig());
+});

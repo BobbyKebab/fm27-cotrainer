@@ -21,6 +21,7 @@
         <input id="opacitySlider" type="range" min="0.58" max="1" step="0.02" value="0.96" />
       </label>
       <button id="pinBtn" class="icon-btn active" title="Immer im Vordergrund (Overlay über FM27)">📌</button>
+      <button id="setupBtn" class="icon-btn" title="FM27 Setup-Assistent (BepInEx &amp; MCPFM prüfen/installieren)">🧩</button>
       <button id="refreshBtn" class="icon-btn" title="Live-Daten neu laden">🔄</button>
       <button id="clearBtn" class="icon-btn" title="Neuer Chat">🗑️</button>
       <button id="settingsBtn" class="icon-btn" title="Einstellungen (Gemini API-Key & Hotkey)">⚙️</button>
@@ -70,6 +71,14 @@
       <div id="apiKeyBanner" class="banner hidden">
         <span>🔑 Trage zuerst deinen kostenlosen <strong>Google Gemini API-Key</strong> ein, damit der Co-Trainer antworten kann.</span>
         <button id="bannerSettingsBtn" class="btn-primary small">API-Key eintragen</button>
+      </div>
+
+      <div id="setupBanner" class="banner setup-banner hidden">
+        <span id="setupBannerText">🧩 BepInEx oder MCPFM fehlt noch – jetzt automatisch installieren?</span>
+        <div class="banner-actions">
+          <button id="bannerSetupBtn" class="btn-primary small">Jetzt einrichten</button>
+          <button id="setupBannerDismissBtn" class="btn-ghost small">✕</button>
+        </div>
       </div>
 
       <div id="updateBanner" class="banner update-banner hidden">
@@ -156,6 +165,34 @@
       <div class="modal-actions">
         <button id="cancelSettingsBtn" type="button" class="btn-ghost">Abbrechen</button>
         <button id="saveSettingsBtn" type="button" class="btn-primary">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FM27 Setup-Assistent Modal (BepInEx & MCPFM Auto-Detect & Installer) -->
+  <div id="setupModal" class="modal hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <h2>🧩 FM27 Setup-Assistent (BepInEx &amp; MCPFM)</h2>
+        <button id="closeSetupBtn" class="win-btn">✕</button>
+      </div>
+
+      <div id="setupFmRunningWarn" class="setup-warn hidden">
+        ⚠️ <strong>Football Manager 27 läuft gerade.</strong> Für die Installation von BepInEx oder dem MCPFM-Plugin bitte FM27 vorher kurz schließen.
+      </div>
+
+      <div id="setupChecklist" class="setup-list">
+        <div class="muted">Prüfe Installation...</div>
+      </div>
+
+      <div id="setupLogWrap" class="setup-log-wrap hidden">
+        <div class="setup-log-title">Installations-Protokoll</div>
+        <pre id="setupLog" class="setup-log"></pre>
+      </div>
+
+      <div class="modal-actions">
+        <button id="setupRecheckBtn" type="button" class="btn-ghost">🔄 Neu prüfen</button>
+        <button id="setupDoneBtn" type="button" class="btn-primary">Schließen</button>
       </div>
     </div>
   </div>

@@ -26,5 +26,16 @@ contextBridge.exposeInMainWorld('coTrainer', {
     const handler = (_ev, data) => cb(data);
     ipcRenderer.on('update:status', handler);
     return () => ipcRenderer.removeListener('update:status', handler);
+  },
+  detectSetup: () => ipcRenderer.invoke('setup:detect'),
+  pickFm27Dir: () => ipcRenderer.invoke('setup:pickFm27Dir'),
+  installBepInEx: () => ipcRenderer.invoke('setup:installBepInEx'),
+  installPrereq: (which) => ipcRenderer.invoke('setup:installPrereq', which),
+  installMcpfm: () => ipcRenderer.invoke('setup:installMcpfm'),
+  startMcpfmApi: () => ipcRenderer.invoke('setup:startApi'),
+  onSetupProgress: (cb) => {
+    const handler = (_ev, line) => cb(line);
+    ipcRenderer.on('setup:progress', handler);
+    return () => ipcRenderer.removeListener('setup:progress', handler);
   }
 });

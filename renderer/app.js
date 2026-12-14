@@ -14,6 +14,14 @@ const squadBody = document.getElementById('squadBody');
 const nextBody = document.getElementById('nextBody');
 
 const apiKeyBanner = document.getElementById('apiKeyBanner');
+const setupBanner = document.getElementById('setupBanner');
+const setupBannerText = document.getElementById('setupBannerText');
+const setupModal = document.getElementById('setupModal');
+const setupChecklist = document.getElementById('setupChecklist');
+const setupFmRunningWarn = document.getElementById('setupFmRunningWarn');
+const setupLogWrap = document.getElementById('setupLogWrap');
+const setupLog = document.getElementById('setupLog');
+const setupRecheckBtn = document.getElementById('setupRecheckBtn');
 const updateBanner = document.getElementById('updateBanner');
 const updateBannerText = document.getElementById('updateBannerText');
 const updateActionBtn = document.getElementById('updateActionBtn');
@@ -33,6 +41,8 @@ let config = {};
 let history = [];
 let busy = false;
 let latestUpdateState = null;
+let latestSetupState = null;
+let setupBusy = false;
 
 function escapeHtml(str) {
   return String(str)
@@ -384,6 +394,190 @@ function applyUpdateState(info) {
 
 window.coTrainer.onUpdateStatus(applyUpdateState);
 
+// --- Setup Auto-Detect & Installer UI ---
+function appendSetupLog(line) {
+  setupLogWrap.classList.remove('hidden');
+  setupLog.textContent += (setupLog.textContent ? '\n' : '') + line;
+  setupLog.scrollTop = setupLog.scrollHeight;
+}
+
+function renderSetupChecklist(st) {
+  latestSetupState = st;
+  if (!st) return;
+
+  // Banner visibility
+  if (!st.ready) {
+    setupBannerText.textContent = `🧩 Fehlt für Live-Daten: ${st.missing.join(', ')} – jetzt automatisch installieren?`;
+    setupBanner.classList.remove('hidden');
+  } else {
+    setupBanner.classList.add('hidden');
+  }
+
+  setupFmRunningWarn.classList.toggle('hidden', !st.fmRunning || st.ready);
+
+  const items = [];
+
+  // 1. FM27 Folder
+  items.push({
+    cls: st.fm27Dir ? 'ok' : 'miss',
+    title: st.fm27Dir ? '✅ 1. Football Manager 27 gefunden' : '❌ 1. Football Manager 27 nicht gefunden',
+    sub: st.fm27Dir || 'Wähle deinen FM27-Ordner mit fm.exe (Steam oder Xbox Game Pass .../Content).',
+    actions: `<button class="btn-ghost small" data-setup-action="pickFm27" ${setupBusy ? 'disabled' : ''}>📁 Ordner wählen</button>`
+  });
+
+  // 2. BepInEx 6
+  let bepCls = 'miss';
+  let bepTitle = '❌ 2. BepInEx 6 (Mod-Loader) nicht installiert';
+  let bepSub = 'Wird benötigt, damit das MCPFM-Plugin im Spiel laufen kann.';
+  let bepActions = `<button class="btn-primary small" data-setup-action="installBepInEx" ${setupBusy || !st.fm27Dir ? 'disabled' : ''}>⬇️ Installieren</button>`;
+
+  if (st.bepinexInstalled && (st.bepinexInteropReady || st.pluginInstalled)) {
+    bepCls = 'ok';
+    bepTitle = '✅ 2. BepInEx 6 installiert & bereit';
+    bepSub = 'BepInEx 6 + Interop-Dateien im FM27-Ordner erkannt.';
+    bepActions = '';
+  } else if (st.bepinexInstalled && !st.bepinexInteropReady) {
+    bepCls = 'warn';
+    bepTitle = '⏳ 2. BepInEx 6 installiert – 1x Spiel starten nötig';
+    bepSub = 'Starte FM27 einmal kurz bis zum Hauptmenü (erstellt BepInEx\\interop, dauert 2–3 Min.), schließe es danach wieder und klick auf „Neu prüfen“.';
+    bepActions = '';
+  }
+  items.push({ cls: bepCls, title: bepTitle, sub: bepSub, actions: bepActions });
+
+  // 3. Prerequisites (.NET 10 SDK & Git) – only show prominently if MCPFM isn't built yet
+  if (!st.pluginInstalled || (!st.apiRunning && !st.apiDll)) {
+    const prereqOk = st.dotnet10Installed && st.gitInstalled;
+    const missingPrereqs = [];
+    if (!st.dotnet10Installed) missingPrereqs.push('.NET 10 SDK');
+    if (!st.gitInstalled) missingPrereqs.push('Git');
+    let pActions = '';
+    if (!st.dotnet10Installed) {
+      pActions += `<button class="btn-ghost small" data-setup-action="installDotnet" ${setupBusy ? 'disabled' : ''}>⬇️ .NET 10</button>`;
+    }
+    if (!st.gitInstalled) {
+      pActions += `<button class="btn-ghost small" data-setup-action="installGit" ${setupBusy ? 'disabled' : ''}>⬇️ Git</button>`;
+    }
+    items.push({
+      cls: prereqOk ? 'ok' : 'warn',
+      title: prereqOk ? '✅ 3. Build-Tools (.NET 10 SDK & Git) bereit' : `⚠️ 3. Fehlt zum Bauen: ${missingPrereqs.join(' & ')}`,
+      sub: prereqOk
+        ? 'Alle Voraussetzungen zum Bauen von MCPFM sind vorhanden.'
+        : 'Wird einmalig benötigt, um MCPFM direkt von GitHub zu laden & zu bauen (per winget installierbar).',
+      actions: pActions
+    });
+  }
+
+  // 4. MCPFM Plugin & API Server
+  let mcpCls = 'miss';
+  let mcpTitle = '❌ 4. MCPFM Spiel-Plugin & API-Server fehlen';
+  let mcpSub = 'Lädt FootballManagerMCP von GitHub, baut das Spiel-Plugin & startet die lokale API (localhost:5120).';
+  const canInstallMcpfm = Boolean(st.fm27Dir && st.bepinexInstalled && st.bepinexInteropReady && st.dotnet10Installed && st.gitInstalled);
+  let mcpActions = `<button class="btn-primary small" data-setup-action="installMcpfm" ${setupBusy || !canInstallMcpfm ? 'disabled' : ''}>⚙️ Installieren</button>`;
+
+  if (st.pluginInstalled && st.apiRunning) {
+    mcpCls = 'ok';
+    mcpTitle = '✅ 4. MCPFM Plugin & API-Server aktiv';
+    mcpSub = st.bridgeRunning
+      ? 'Plugin im Spiel (Port 5121) & API-Server (Port 5120) laufen perfekt!'
+      : 'API-Server läuft (Port 5120) – starte FM27 & lade deinen Spielstand für Live-Daten.';
+    mcpActions = '';
+  } else if (st.pluginInstalled && st.apiDll) {
+    mcpCls = 'warn';
+    mcpTitle = '⚠️ 4. MCPFM installiert, API-Server ruht gerade';
+    mcpSub = `Gefunden in ${st.mcpfmDir}`;
+    mcpActions = `<button class="btn-primary small" data-setup-action="startApi" ${setupBusy ? 'disabled' : ''}>▶️ API starten</button>`;
+  }
+  items.push({ cls: mcpCls, title: mcpTitle, sub: mcpSub, actions: mcpActions });
+
+  setupChecklist.innerHTML = items.map(it => `
+    <div class="setup-item ${it.cls}">
+      <div class="setup-info">
+        <div class="setup-title">${it.title}</div>
+        <div class="setup-sub">${escapeHtml(it.sub)}</div>
+      </div>
+      ${it.actions ? `<div class="setup-actions">${it.actions}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+async function refreshSetupStatus() {
+  try {
+    const st = await window.coTrainer.detectSetup();
+    renderSetupChecklist(st);
+    return st;
+  } catch (err) {
+    appendSetupLog(`⚠️ Fehler bei der Prüfung: ${err.message || err}`);
+    return null;
+  }
+}
+
+function openSetupModal() {
+  setupModal.classList.remove('hidden');
+  refreshSetupStatus();
+}
+
+function closeSetupModal() {
+  if (setupBusy) return;
+  setupModal.classList.add('hidden');
+}
+
+window.coTrainer.onSetupProgress((line) => appendSetupLog(line));
+
+document.getElementById('setupBtn').addEventListener('click', openSetupModal);
+document.getElementById('bannerSetupBtn').addEventListener('click', openSetupModal);
+document.getElementById('setupBannerDismissBtn').addEventListener('click', () => setupBanner.classList.add('hidden'));
+document.getElementById('closeSetupBtn').addEventListener('click', closeSetupModal);
+document.getElementById('setupDoneBtn').addEventListener('click', closeSetupModal);
+setupRecheckBtn.addEventListener('click', async () => {
+  if (setupBusy) return;
+  await refreshSetupStatus();
+  refreshDashboard();
+});
+
+setupChecklist.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-setup-action]');
+  if (!btn || setupBusy) return;
+  const action = btn.dataset.setupAction;
+
+  setupBusy = true;
+  setupRecheckBtn.disabled = true;
+  renderSetupChecklist(latestSetupState);
+
+  try {
+    if (action === 'pickFm27') {
+      const res = await window.coTrainer.pickFm27Dir();
+      if (res?.status) renderSetupChecklist(res.status);
+    } else if (action === 'installBepInEx') {
+      setupLog.textContent = '';
+      const st = await window.coTrainer.installBepInEx();
+      renderSetupChecklist(st);
+    } else if (action === 'installDotnet') {
+      setupLog.textContent = '';
+      const st = await window.coTrainer.installPrereq('dotnet');
+      renderSetupChecklist(st);
+    } else if (action === 'installGit') {
+      setupLog.textContent = '';
+      const st = await window.coTrainer.installPrereq('git');
+      renderSetupChecklist(st);
+    } else if (action === 'installMcpfm') {
+      setupLog.textContent = '';
+      const st = await window.coTrainer.installMcpfm();
+      renderSetupChecklist(st);
+      refreshDashboard();
+    } else if (action === 'startApi') {
+      const st = await window.coTrainer.startMcpfmApi();
+      renderSetupChecklist(st);
+      refreshDashboard();
+    }
+  } catch (err) {
+    appendSetupLog(`❌ ${err.message || err}`);
+  } finally {
+    setupBusy = false;
+    setupRecheckBtn.disabled = false;
+    await refreshSetupStatus();
+  }
+});
+
 updateDismissBtn.addEventListener('click', () => {
   updateBanner.classList.add('hidden');
 });
@@ -422,6 +616,7 @@ async function init() {
 
   renderAllMessages();
   refreshDashboard();
+  refreshSetupStatus();
   setInterval(refreshDashboard, 45000);
 }
 
