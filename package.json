@@ -44,7 +44,8 @@
       {
         "provider": "github",
         "owner": "BobbyKebab",
-        "repo": "fm27-cotrainer"
+        "repo": "fm27-cotrainer",
+        "releaseType": "release"
       }
     ]
   },
