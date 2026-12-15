@@ -31,7 +31,7 @@ function loadConfig() {
     model: 'gemini-3.8-flash',
     hotkey: 'Alt+C',
     alwaysOnTop: true,
-    opacity: 0.96,
+    opacity: 1.0,
     fm27Dir: '',
     fm27UserDir: '',
     mcpfmDir: ''
@@ -286,6 +286,26 @@ ipcMain.handle('setup:installBepInEx', async (event) => {
   return setupManager.detectEnvironment(loadConfig());
 });
 
+ipcMain.handle('setup:pauseBepInEx', async (event) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  await setupManager.pauseBepInEx({
+    fm27Dir: env.fm27Dir,
+    onProgress: (line) => event.sender.send('setup:progress', line)
+  });
+  return setupManager.detectEnvironment(loadConfig());
+});
+
+ipcMain.handle('setup:resumeBepInEx', async (event) => {
+  const cfg = loadConfig();
+  const env = await setupManager.detectEnvironment(cfg);
+  await setupManager.resumeBepInEx({
+    fm27Dir: env.fm27Dir,
+    onProgress: (line) => event.sender.send('setup:progress', line)
+  });
+  return setupManager.detectEnvironment(loadConfig());
+});
+
 ipcMain.handle('setup:installPrereq', async (event, which) => {
   await setupManager.installPrereqWithWinget({
     which,
@@ -297,6 +317,10 @@ ipcMain.handle('setup:installPrereq', async (event, which) => {
 ipcMain.handle('setup:installMcpfm', async (event) => {
   const cfg = loadConfig();
   const env = await setupManager.detectEnvironment(cfg);
+  if (apiProcess) {
+    try { apiProcess.kill(); } catch {}
+    apiProcess = null;
+  }
   const result = await setupManager.installMcpfm({
     fm27Dir: env.fm27Dir,
     mcpfmDir: env.mcpfmDir || cfg.mcpfmDir,

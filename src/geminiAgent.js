@@ -141,6 +141,27 @@ const TOOL_DECLARATIONS = [
       },
       required: ['position']
     }
+  },
+  {
+    name: 'get_league_table',
+    description: 'Liest die aktuelle Live-Ligatabelle (oder Ligaphase z. B. Champions League) inkl. Punkten, Tordifferenz, Form und Qualifikations-/Abstiegszonen.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        competition: { type: 'STRING', description: 'Optional: Name des Wettbewerbs (leer lassen für die eigene Liga).' }
+      }
+    }
+  },
+  {
+    name: 'get_cup_bracket',
+    description: 'Liest den Pokalbaum / K.o.-Runden eines Pokal- oder Europapokal-Wettbewerbs live aus FM27.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        competition: { type: 'STRING', description: 'Name des Wettbewerbs (z. B. Copa del Rey, DFB-Pokal, Champions League).' },
+        round: { type: 'STRING', description: 'Optional: Bestimmte Runde.' }
+      }
+    }
   }
 ];
 
@@ -152,6 +173,8 @@ const TOOL_LABELS = {
   get_matches: 'Lese Spielplan & Ergebnisse...',
   get_match: 'Analysiere Spielbericht...',
   get_live_match: 'Lese laufendes Live-Spiel...',
+  get_league_table: 'Lese Live-Ligatabelle...',
+  get_cup_bracket: 'Lese Pokalbaum...',
   get_inbox: 'Prüfe Posteingang...',
   get_team: 'Scoute Gegner-Aufstellung...',
   get_opposition_report: 'Lese Gegner-Scoutbericht...',
@@ -170,6 +193,8 @@ async function executeTool(name, args = {}) {
     case 'get_matches': return fmApi.getMatches();
     case 'get_match': return fmApi.getMatch(args.date);
     case 'get_live_match': return fmApi.getLiveMatch();
+    case 'get_league_table': return fmApi.getLeagueTable(args.competition);
+    case 'get_cup_bracket': return fmApi.getCupBracket(args.competition, args.round);
     case 'get_inbox': return fmApi.getInbox(args.limit || 15);
     case 'get_team': return fmApi.getTeam(args.team);
     case 'get_opposition_report': return fmApi.getOppositionReport(args.team);

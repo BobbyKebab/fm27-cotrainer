@@ -220,10 +220,12 @@ function fmtMoney(val, currency) {
 }
 
 async function refreshDashboard() {
+  const clubDot = document.querySelector('.club-dot');
   const snap = await window.coTrainer.refreshDashboard();
   if (!snap || !snap.connected) {
     connPill.className = 'pill offline';
     connPill.textContent = 'Offline';
+    if (clubDot) clubDot.className = 'club-dot offline';
     clubBadge.textContent = 'Kein Spielstand';
     statusBody.innerHTML = '<span class="muted">FM27 nicht gestartet oder kein Spielstand geladen.</span>';
     financesBody.innerHTML = '<span class="muted">—</span>';
@@ -238,9 +240,11 @@ async function refreshDashboard() {
   if (liveMatch) {
     connPill.className = 'pill live';
     connPill.textContent = 'LIVE-SPIEL';
+    if (clubDot) clubDot.className = 'club-dot live';
   } else {
     connPill.className = 'pill online';
     connPill.textContent = 'Verbunden';
+    if (clubDot) clubDot.className = 'club-dot';
   }
 
   const ov = matches?.overall;
@@ -496,21 +500,26 @@ function renderSetupChecklist(st) {
   let bepSub = 'Wird benötigt, damit das MCPFM-Plugin im Spiel laufen kann.';
   let bepActions = `<button class="btn-primary small" data-setup-action="installBepInEx" ${setupBusy || !st.fm27Dir ? 'disabled' : ''}>⬇️ Installieren</button>`;
 
-  if (st.bepinexInstalled && (st.bepinexInteropReady || st.pluginInstalled)) {
+  if (st.bepinexPaused) {
+    bepCls = 'warn';
+    bepTitle = '⏸️ 2. BepInEx 6 vorübergehend pausiert (Vanilla-Modus)';
+    bepSub = 'Starte FM27 jetzt einmal normal bis ins Hauptmenü, schließe es danach wieder und klicke auf „Wieder aktivieren“.';
+    bepActions = `<button class="btn-primary small" data-setup-action="resumeBepInEx" ${setupBusy ? 'disabled' : ''}>▶️ Wieder aktivieren</button>`;
+  } else if (st.bepinexInstalled && (st.bepinexInteropReady || st.pluginInstalled)) {
     bepCls = 'ok';
-    bepTitle = '✅ 2. BepInEx 6 installiert & bereit';
-    bepSub = 'BepInEx 6 + Interop-Dateien im FM27-Ordner erkannt.';
-    bepActions = '';
+    bepTitle = '✅ 2. BepInEx 6 installiert & aktiv';
+    bepSub = 'Nach einem FM27-Patch kannst du BepInEx hier kurz pausieren, FM27 1x normal starten und es danach wieder aktivieren.';
+    bepActions = `<button class="btn-ghost small" data-setup-action="pauseBepInEx" ${setupBusy ? 'disabled' : ''}>⏸️ Pausieren</button>`;
   } else if (st.bepinexInstalled && !st.bepinexInteropReady) {
     bepCls = 'warn';
     bepTitle = '⏳ 2. BepInEx 6 installiert – 1x Spiel starten nötig';
     bepSub = 'Starte FM27 einmal kurz bis zum Hauptmenü (erstellt BepInEx\\interop, dauert 2–3 Min.), schließe es danach wieder und klick auf „Neu prüfen“.';
-    bepActions = '';
+    bepActions = `<button class="btn-ghost small" data-setup-action="pauseBepInEx" ${setupBusy ? 'disabled' : ''}>⏸️ Pausieren</button>`;
   }
   items.push({ cls: bepCls, title: bepTitle, sub: bepSub, actions: bepActions });
 
   // 3. Prerequisites (.NET 10 SDK & Git) – only show prominently if MCPFM isn't built yet
-  if (!st.pluginInstalled || (!st.apiRunning && !st.apiDll)) {
+  if (!st.pluginInstalled || st.pluginOutdated || (!st.apiRunning && !st.apiDll)) {
     const prereqOk = st.dotnet10Installed && st.gitInstalled;
     const missingPrereqs = [];
     if (!st.dotnet10Installed) missingPrereqs.push('.NET 10 SDK');
@@ -536,21 +545,29 @@ function renderSetupChecklist(st) {
   let mcpCls = 'miss';
   let mcpTitle = '❌ 4. MCPFM Spiel-Plugin & API-Server fehlen';
   let mcpSub = 'Lädt FootballManagerMCP von GitHub, baut das Spiel-Plugin & startet die lokale API (localhost:5120).';
-  const canInstallMcpfm = Boolean(st.fm27Dir && st.bepinexInstalled && st.bepinexInteropReady && st.dotnet10Installed && st.gitInstalled);
+  const canInstallMcpfm = Boolean(st.fm27Dir && (st.bepinexInstalled || st.bepinexPaused) && st.bepinexInteropReady && st.dotnet10Installed && st.gitInstalled);
   let mcpActions = `<button class="btn-primary small" data-setup-action="installMcpfm" ${setupBusy || !canInstallMcpfm ? 'disabled' : ''}>⚙️ Installieren</button>`;
 
-  if (st.pluginInstalled && st.apiRunning) {
+  if (st.pluginInstalled && st.pluginOutdated) {
+    mcpCls = 'warn';
+    mcpTitle = '⚠️ 4. FM27-Patch erkannt – MCPFM-Plugin neu bauen';
+    mcpSub = 'fm.exe ist neuer als das gebaute Plugin. Schließe FM27 kurz und klicke auf „Aktualisieren & neu bauen“.';
+    mcpActions = `<button class="btn-primary small" data-setup-action="installMcpfm" ${setupBusy || !canInstallMcpfm ? 'disabled' : ''}>🔄 Aktualisieren &amp; neu bauen</button>`;
+  } else if (st.pluginInstalled && st.apiRunning) {
     mcpCls = 'ok';
     mcpTitle = '✅ 4. MCPFM Plugin & API-Server aktiv';
     mcpSub = st.bridgeRunning
       ? 'Plugin im Spiel (Port 5121) & API-Server (Port 5120) laufen perfekt!'
       : 'API-Server läuft (Port 5120) – starte FM27 & lade deinen Spielstand für Live-Daten.';
-    mcpActions = '';
+    mcpActions = `<button class="btn-ghost small" data-setup-action="installMcpfm" title="Neueste MCPFM-Version ziehen & neu bauen" ${setupBusy || !canInstallMcpfm ? 'disabled' : ''}>🔄 Update / Neu bauen</button>`;
   } else if (st.pluginInstalled && st.apiDll) {
     mcpCls = 'warn';
     mcpTitle = '⚠️ 4. MCPFM installiert, API-Server ruht gerade';
     mcpSub = `Gefunden in ${st.mcpfmDir}`;
-    mcpActions = `<button class="btn-primary small" data-setup-action="startApi" ${setupBusy ? 'disabled' : ''}>▶️ API starten</button>`;
+    mcpActions = `
+      <button class="btn-primary small" data-setup-action="startApi" ${setupBusy ? 'disabled' : ''}>▶️ API starten</button>
+      <button class="btn-ghost small" data-setup-action="installMcpfm" ${setupBusy || !canInstallMcpfm ? 'disabled' : ''}>🔄 Neu bauen</button>
+    `;
   }
   items.push({ cls: mcpCls, title: mcpTitle, sub: mcpSub, actions: mcpActions });
 
@@ -615,6 +632,14 @@ setupChecklist.addEventListener('click', async (e) => {
     } else if (action === 'installBepInEx') {
       setupLog.textContent = '';
       const st = await window.coTrainer.installBepInEx();
+      renderSetupChecklist(st);
+    } else if (action === 'pauseBepInEx') {
+      setupLog.textContent = '';
+      const st = await window.coTrainer.pauseBepInEx();
+      renderSetupChecklist(st);
+    } else if (action === 'resumeBepInEx') {
+      setupLog.textContent = '';
+      const st = await window.coTrainer.resumeBepInEx();
       renderSetupChecklist(st);
     } else if (action === 'installDotnet') {
       setupLog.textContent = '';
@@ -907,7 +932,7 @@ async function init() {
 
   hotkeyHint.textContent = config.hotkey || 'Alt+C';
   pinBtn.classList.toggle('active', Boolean(config.alwaysOnTop));
-  opacitySlider.value = String(config.opacity || 0.96);
+  opacitySlider.value = String(config.opacity ?? 1);
   apiKeyBanner.classList.toggle('hidden', Boolean(config.apiKey));
 
   const updStatus = await window.coTrainer.getUpdateStatus();

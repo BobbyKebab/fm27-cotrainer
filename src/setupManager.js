@@ -156,17 +156,34 @@ async function isFmRunning() {
   return res.ok && /fm\.exe/i.test(res.stdout);
 }
 
+function getBepInExPauseDir() {
+  const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  return path.join(localAppData, 'FM27-CoTrainer', 'bepinex_paused');
+}
+
+function moveFileSafe(src, dest) {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  try {
+    fs.renameSync(src, dest);
+  } catch {
+    fs.copyFileSync(src, dest);
+    fs.unlinkSync(src);
+  }
+}
+
 async function detectEnvironment(cfg = {}) {
   const fm27Dir = detectFm27Dir(cfg.fm27Dir);
   const mcpfmDir = detectMcpfmDir(cfg.mcpfmDir);
   const apiDll = findApiDllInDir(mcpfmDir);
+  const pauseDir = getBepInExPauseDir();
 
-  const bepinexInstalled = Boolean(
-    fm27Dir &&
-    fs.existsSync(path.join(fm27Dir, 'winhttp.dll')) &&
-    fs.existsSync(path.join(fm27Dir, 'doorstop_config.ini')) &&
-    fs.existsSync(path.join(fm27Dir, 'BepInEx', 'core', 'BepInEx.Core.dll'))
-  );
+  const bepinexCoreExists = Boolean(fm27Dir && fs.existsSync(path.join(fm27Dir, 'BepInEx', 'core', 'BepInEx.Core.dll')));
+  const winhttpActive = Boolean(fm27Dir && fs.existsSync(path.join(fm27Dir, 'winhttp.dll')));
+  const doorstopActive = Boolean(fm27Dir && fs.existsSync(path.join(fm27Dir, 'doorstop_config.ini')));
+  const winhttpPaused = fs.existsSync(path.join(pauseDir, 'winhttp.dll'));
+
+  const bepinexInstalled = Boolean(bepinexCoreExists && winhttpActive && doorstopActive);
+  const bepinexPaused = Boolean(bepinexCoreExists && !winhttpActive && winhttpPaused);
 
   const bepinexInteropReady = Boolean(
     fm27Dir &&
@@ -174,10 +191,22 @@ async function detectEnvironment(cfg = {}) {
      fs.existsSync(path.join(fm27Dir, 'BepInEx', 'interop', 'SI.UI.dll')))
   );
 
-  const pluginInstalled = Boolean(
-    fm27Dir &&
-    fs.existsSync(path.join(fm27Dir, 'BepInEx', 'plugins', 'MCPFM', 'FootballManager.Plugin.dll'))
-  );
+  const pluginPath = fm27Dir ? path.join(fm27Dir, 'BepInEx', 'plugins', 'MCPFM', 'FootballManager.Plugin.dll') : '';
+  const pluginInstalled = Boolean(pluginPath && fs.existsSync(pluginPath));
+
+  let pluginOutdated = false;
+  if (fm27Dir && pluginInstalled) {
+    try {
+      const pluginMtime = fs.statSync(pluginPath).mtimeMs;
+      const fmExeMtime = fs.statSync(path.join(fm27Dir, 'fm.exe')).mtimeMs;
+      const gaPath = path.join(fm27Dir, 'GameAssembly.dll');
+      const gaMtime = fs.existsSync(gaPath) ? fs.statSync(gaPath).mtimeMs : 0;
+      // Flag if FM27 executable/GameAssembly was updated more than 2 minutes after the plugin build
+      if (Math.max(fmExeMtime, gaMtime) > pluginMtime + 120000) {
+        pluginOutdated = true;
+      }
+    } catch {}
+  }
 
   const dotnetExe = findDotnetExe();
   const [dotnetRes, gitRes, apiRunning, bridgeRunning, fmRunning] = await Promise.all([
@@ -191,12 +220,14 @@ async function detectEnvironment(cfg = {}) {
   const dotnet10Installed = dotnetRes.ok && /^10\./m.test(dotnetRes.stdout);
   const gitInstalled = gitRes.ok;
 
-  const ready = Boolean(fm27Dir && bepinexInstalled && pluginInstalled && (apiRunning || apiDll));
+  const ready = Boolean(fm27Dir && bepinexInstalled && pluginInstalled && !pluginOutdated && (apiRunning || apiDll));
   const missing = [];
   if (!fm27Dir) missing.push('FM27-Ordner');
-  if (!bepinexInstalled) missing.push('BepInEx 6');
+  if (bepinexPaused) missing.push('BepInEx pausiert');
+  else if (!bepinexInstalled) missing.push('BepInEx 6');
   else if (!bepinexInteropReady && !pluginInstalled) missing.push('BepInEx-Erststart');
   if (!pluginInstalled) missing.push('MCPFM Spiel-Plugin');
+  else if (pluginOutdated) missing.push('FM27-Patch erkannt (Plugin neu bauen)');
   if (!apiRunning && !apiDll) missing.push('MCPFM API-Server');
 
   return {
@@ -205,8 +236,10 @@ async function detectEnvironment(cfg = {}) {
     fm27Dir,
     fmRunning,
     bepinexInstalled,
+    bepinexPaused,
     bepinexInteropReady,
     pluginInstalled,
+    pluginOutdated,
     mcpfmDir,
     apiDll,
     apiRunning,
@@ -216,6 +249,41 @@ async function detectEnvironment(cfg = {}) {
     gitInstalled,
     defaultMcpfmDir: getDefaultMcpfmDir()
   };
+}
+
+async function pauseBepInEx({ fm27Dir, onProgress }) {
+  if (!isFm27Dir(fm27Dir)) throw new Error('Kein gültiger FM27-Ordner gefunden.');
+  if (await isFmRunning()) throw new Error('Bitte schließe Football Manager 27 zuerst.');
+  const pauseDir = getBepInExPauseDir();
+  fs.mkdirSync(pauseDir, { recursive: true });
+  let moved = 0;
+  for (const f of ['winhttp.dll', 'doorstop_config.ini']) {
+    const src = path.join(fm27Dir, f);
+    if (fs.existsSync(src)) {
+      moveFileSafe(src, path.join(pauseDir, f));
+      moved++;
+    }
+  }
+  if (moved === 0) throw new Error('Keine aktiven BepInEx-Loader-Dateien (winhttp.dll) im FM27-Ordner gefunden.');
+  onProgress?.('⏸️ BepInEx Mod-Loader pausiert (Dateien sicher zwischengespeichert). Starte FM27 jetzt einmal normal bis ins Hauptmenü, schließe es danach wieder und klicke auf „Wieder aktivieren“.');
+  return { ok: true };
+}
+
+async function resumeBepInEx({ fm27Dir, onProgress }) {
+  if (!isFm27Dir(fm27Dir)) throw new Error('Kein gültiger FM27-Ordner gefunden.');
+  if (await isFmRunning()) throw new Error('Bitte schließe Football Manager 27 zuerst.');
+  const pauseDir = getBepInExPauseDir();
+  let moved = 0;
+  for (const f of ['winhttp.dll', 'doorstop_config.ini']) {
+    const src = path.join(pauseDir, f);
+    if (fs.existsSync(src)) {
+      moveFileSafe(src, path.join(fm27Dir, f));
+      moved++;
+    }
+  }
+  if (moved === 0) throw new Error('Keine pausierten BepInEx-Dateien zum Wiederherstellen gefunden.');
+  onProgress?.('▶️ BepInEx Mod-Loader wieder aktiviert! Falls es ein FM27-Update gab, klicke jetzt noch auf „MCPFM neu bauen“.');
+  return { ok: true };
 }
 
 async function installBepInEx({ fm27Dir, onProgress }) {
@@ -292,7 +360,7 @@ async function installMcpfm({ fm27Dir, mcpfmDir, onProgress }) {
 
   if (fs.existsSync(path.join(targetDir, '.git'))) {
     onProgress?.(`Aktualisiere vorhandenes MCPFM in ${targetDir}...`);
-    await runProcessStream('git', ['pull', '--ff-only'], { cwd: targetDir, onLog: (l) => onProgress?.(l) });
+    await runProcessStream('git', ['pull', '--rebase', '--autostash', 'origin', 'main'], { cwd: targetDir, onLog: (l) => onProgress?.(l) });
   } else {
     onProgress?.(`Lade MCPFM von GitHub nach ${targetDir}...`);
     await runProcessStream('git', ['clone', MCPFM_REPO_URL, targetDir], { onLog: (l) => onProgress?.(l) });
@@ -328,6 +396,8 @@ module.exports = {
   findApiDllInDir,
   findDotnetExe,
   installBepInEx,
+  pauseBepInEx,
+  resumeBepInEx,
   installMcpfm,
   installPrereqWithWinget
 };

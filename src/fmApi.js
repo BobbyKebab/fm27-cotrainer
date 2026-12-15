@@ -143,6 +143,19 @@ async function getLiveMatch() {
   return apiGet('/matches/live', 15000);
 }
 
+async function getLeagueTable(competition) {
+  const qs = competition ? `?competition=${encodeURIComponent(competition)}` : '';
+  return apiGet(`/competitions/table${qs}`, 15000);
+}
+
+async function getCupBracket(competition, round) {
+  const params = new URLSearchParams();
+  if (competition) params.set('competition', competition);
+  if (round) params.set('round', round);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  return apiGet(`/competitions/bracket${qs}`, 15000);
+}
+
 async function getInbox(limit = 15) {
   const inb = await apiGet('/inbox', 12000);
   const msgs = (inb.messages || inb || []).slice(0, limit).map(m => ({
@@ -291,6 +304,8 @@ module.exports = {
   getMatches,
   getMatch,
   getLiveMatch,
+  getLeagueTable,
+  getCupBracket,
   getInbox,
   getTeam,
   getOppositionReport,

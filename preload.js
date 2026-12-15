@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('coTrainer', {
   detectSetup: () => ipcRenderer.invoke('setup:detect'),
   pickFm27Dir: () => ipcRenderer.invoke('setup:pickFm27Dir'),
   installBepInEx: () => ipcRenderer.invoke('setup:installBepInEx'),
+  pauseBepInEx: () => ipcRenderer.invoke('setup:pauseBepInEx'),
+  resumeBepInEx: () => ipcRenderer.invoke('setup:resumeBepInEx'),
   installPrereq: (which) => ipcRenderer.invoke('setup:installPrereq', which),
   installMcpfm: () => ipcRenderer.invoke('setup:installMcpfm'),
   startMcpfmApi: () => ipcRenderer.invoke('setup:startApi'),
